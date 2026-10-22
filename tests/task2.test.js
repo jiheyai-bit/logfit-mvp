@@ -59,10 +59,34 @@ test('builds editable review records without saving drafts', () => {
 });
 
 test('exports independent CSV rows with escaped fields and no draft state', () => {
-  const csv = context.exportLogFitCsv(records);
+  const csv = context.exportLogFitCsv(records.concat([
+    { type: 'meal', raw_text: '검토 중 초안', record_date: today, completion: 'draft' },
+    { type: 'meal', raw_text: '확인되지 않은 기록', record_date: today, completion: 'uncertain' }
+  ]));
   assert.match(csv, /^id,type,raw_text,record_date,created_at,/);
   assert.match(csv, /meal_period,item,exercise_type,duration_min,completion/);
   assert.strictEqual((csv.match(/\n/g) || []).length, 3);
+  assert.doesNotMatch(csv, /검토 중 초안|확인되지 않은 기록/);
+});
+
+test('keeps confirmation open when a remaining record has no confirmed date', () => {
+  storage.clear();
+  const result = context.confirmLogFitRecords([
+    { type: 'meal', raw_text: '날짜 불명', record_date: null, date_certainty: 'uncertain', completion: 'completed' }
+  ], new Date('2026-10-23T03:00:00Z'));
+  assert.strictEqual(result.saved, false);
+  assert.match(result.notice, /날짜/);
+  assert.strictEqual(storage.has('logfit.records.v1'), false);
+  assert.strictEqual(result.records.length, 1);
+});
+
+test('confirms only remaining records after the user supplies a valid date', () => {
+  storage.clear();
+  const result = context.confirmLogFitRecords([
+    { type: 'meal', raw_text: '날짜를 수정함', record_date: today, date_certainty: 'certain', completion: 'completed' }
+  ], new Date('2026-10-23T03:00:00Z'));
+  assert.strictEqual(result.saved, true);
+  assert.strictEqual(context.loadLogFitRecords().length, 1);
 });
 
 test('renders representative states and exceptions in the dashboard model', () => {

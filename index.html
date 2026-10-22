@@ -45,7 +45,7 @@
     <header class="topbar"><div class="brand"><span class="brand-mark">L</span><span>LogFit</span></div><nav class="view-switch" aria-label="화면 전환"><button id="logfit-view-btn" aria-pressed="true">LogFit 대시보드</button><button id="platen-view-btn" aria-pressed="false">Platen</button></nav></header>
     <section id="logfit-view">
       <div class="hero"><p class="eyebrow">Daily wellness log</p><h1>하루를 한 문장으로 기록하세요</h1><p>식사, 운동, 휴식을 자유롭게 적으면 저장 전에 직접 확인할 수 있어요.</p><div class="log-entry"><textarea id="logfit-input" aria-label="오늘의 기록" placeholder="예: 오늘 점심은 김치찌개를 먹고 저녁에 요가 40분 했어."></textarea><button id="logfit-save-btn" class="primary">기록 확인</button></div></div>
-      <section id="logfit-review" class="panel hidden" aria-live="polite"><h2>저장 전 확인</h2><p class="muted">날짜와 내용을 확인하고 필요하면 수정하거나 삭제하세요.</p><div id="logfit-review-list" class="review-list"></div><button id="logfit-confirm-btn" class="primary">확인한 기록 저장</button></section>
+      <section id="logfit-review" class="panel hidden" aria-live="polite"><h2>저장 전 확인</h2><p class="muted">날짜와 내용을 확인하고 필요하면 수정하거나 삭제하세요.</p><p id="logfit-review-notice" class="notice hidden" role="alert"></p><div id="logfit-review-list" class="review-list"></div><button id="logfit-confirm-btn" class="primary">확인한 기록 저장</button></section>
       <div class="dashboard-grid"><section class="panel"><h2>오늘의 요약</h2><div id="logfit-meal-count" class="metric">0</div><p class="muted">식사 기록</p><div id="logfit-exercise-minutes" class="metric">0분</div><p class="muted">기록된 운동 시간</p></section><section class="panel"><h2>대표 상태</h2><div id="logfit-status" class="status-pill">미기록</div><p id="logfit-feedback" class="muted">오늘의 확인된 기록이 없습니다.</p></section><section class="panel"><h2>세부 기록</h2><div id="logfit-records"><p class="muted">아직 저장된 기록이 없습니다.</p></div></section></div>
       <section class="panel"><div class="topbar"><div><h2>최근 7일 리포트</h2><p class="muted">기록한 날짜 기준으로 집계합니다.</p></div><button id="logfit-export-btn" class="secondary">CSV 내보내기 (검증용)</button></div><div id="logfit-week" class="week-list"></div></section>
     </section>
@@ -287,15 +287,39 @@
         var field = function (name) { var node = card.querySelector('[data-field="' + name + '"]'); return node ? node.value.trim() : ''; };
         var detail = field('detail');
         record.record_date = field('record_date') || null;
+        record.date_certainty = record.record_date ? 'certain' : 'uncertain';
         if (record.type === 'meal') { record.item = detail; } else if (record.type === 'exercise') { record.exercise_type = detail; var duration = field('duration_min'); record.duration_min = duration === '' ? null : Number(duration); } else { record.item = detail; }
       });
       return logFitDraftRecords.filter(Boolean);
     }
 
+    function isValidLogFitRecordDate(value) {
+      var text = String(value || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+      var parts = text.split('-').map(Number);
+      var date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      return date.getUTCFullYear() === parts[0] && date.getUTCMonth() === parts[1] - 1 && date.getUTCDate() === parts[2];
+    }
+
+    function confirmLogFitRecords(records, now) {
+      var remaining = (Array.isArray(records) ? records : []).filter(Boolean);
+      var invalid = remaining.filter(function (record) {
+        return !isValidLogFitRecordDate(record.record_date) || record.date_certainty === 'uncertain';
+      });
+      if (invalid.length) return {
+        saved: false,
+        records: remaining,
+        invalidRecords: invalid,
+        notice: '날짜를 확인할 수 없는 기록이 있습니다. 날짜를 수정하거나 해당 기록을 명시적으로 삭제한 뒤 다시 저장하세요.'
+      };
+      return { saved: true, records: saveConfirmedLogFitRecords(remaining, now) };
+    }
+
     function exportLogFitCsv(records) {
       var fields = ['id', 'type', 'raw_text', 'record_date', 'created_at', 'meal_period', 'item', 'exercise_type', 'duration_min', 'completion', 'status'];
       var csvCell = function (value) { return '"' + String(value === null || value === undefined ? '' : value).replace(/"/g, '""') + '"'; };
-      return [fields.join(','), ...(Array.isArray(records) ? records : []).map(function (record) { return fields.map(function (field) { return csvCell(record[field]); }).join(','); })].join('\n');
+      var confirmed = (Array.isArray(records) ? records : []).filter(function (record) { return record && (record.completion === 'completed' || record.completion === 'planned'); });
+      return [fields.join(','), ...confirmed.map(function (record) { return fields.map(function (field) { return csvCell(record[field]); }).join(','); })].join('\n');
     }
 
     function renderLogFitDashboard(records, date) {
@@ -325,7 +349,13 @@
       var show = function (logfit) { document.getElementById('logfit-view').classList.toggle('hidden', !logfit); document.getElementById('platen-view').classList.toggle('hidden', logfit); document.getElementById('logfit-view-btn').setAttribute('aria-pressed', String(logfit)); document.getElementById('platen-view-btn').setAttribute('aria-pressed', String(!logfit)); };
       document.getElementById('logfit-view-btn').addEventListener('click', function () { show(true); }); document.getElementById('platen-view-btn').addEventListener('click', function () { show(false); });
       document.getElementById('logfit-save-btn').addEventListener('click', function () { renderReviewRecords(parseLogFitSentence(input.value).records); });
-      document.getElementById('logfit-confirm-btn').addEventListener('click', function () { var confirmed = readReviewRecords().filter(function (record) { return record.record_date; }); saveConfirmedLogFitRecords(confirmed); document.getElementById('logfit-review').classList.add('hidden'); input.value = ''; renderLogFitDashboard(); });
+      document.getElementById('logfit-confirm-btn').addEventListener('click', function () {
+        var result = confirmLogFitRecords(readReviewRecords());
+        var notice = document.getElementById('logfit-review-notice');
+        if (!result.saved) { if (notice) { notice.textContent = result.notice; notice.classList.remove('hidden'); } return; }
+        if (notice) { notice.textContent = ''; notice.classList.add('hidden'); }
+        document.getElementById('logfit-review').classList.add('hidden'); input.value = ''; renderLogFitDashboard();
+      });
       document.getElementById('logfit-review-list').addEventListener('click', function (event) { var button = event.target.closest('[data-remove-review]'); if (!button) return; logFitDraftRecords.splice(Number(button.getAttribute('data-remove-review')), 1); renderReviewRecords(logFitDraftRecords); });
       document.getElementById('logfit-export-btn').addEventListener('click', logFitDownloadCsv); renderLogFitDashboard();
     }
