@@ -140,7 +140,7 @@ Verify separately: explicit rest, no record, planned future exercise, unclear da
 
 - [ ] **Step 5: Verify refresh persistence and regression**
 
-Save confirmed records, refresh the browser, and verify the records and 7-day report remain. Switch back to Platen and verify typing, Hangul composition, lamp controls, auto-typing, reset, and sound behavior still work.
+Save confirmed records, refresh the browser, and verify the records and 7-day report remain. Reopen the LogFit HTML and verify the dashboard starts without stored personal data, the core view is reachable, and the layout works at desktop and narrow viewport widths.
 
 - [ ] **Step 6: Report results before any commit**
 
