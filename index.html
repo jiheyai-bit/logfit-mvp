@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LogFit</title>
+</head>
+<body>
+  <main>
+    <h1>LogFit</h1>
+    <p>하루를 한 문장으로 기록하세요</p>
+    <textarea id="logfit-input" aria-label="오늘의 기록"></textarea>
+  </main>
+  <script>
+    'use strict';
+
+    var LOGFIT_TIME_ZONE = 'Asia/Seoul';
+    var LOGFIT_WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+    var logFitIdCounter = 0;
+
+    function logFitDateValue(now) {
+      if (now instanceof Date) return now;
+      if (typeof now === 'number') return new Date(now);
+      return new Date(now || Date.now());
+    }
+
+    function getKstDate(now) {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: LOGFIT_TIME_ZONE,
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(logFitDateValue(now));
+    }
+
+    function getKstParts(now) {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: LOGFIT_TIME_ZONE,
+        year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short'
+      }).formatToParts(logFitDateValue(now));
+      var values = {};
+      parts.forEach(function (part) { if (part.type !== 'literal') values[part.type] = part.value; });
+      return { year: Number(values.year), month: Number(values.month), day: Number(values.day), weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(values.weekday) };
+    }
+
+    function kstDateToUtc(date) {
+      var parts = String(date).split('-').map(Number);
+      return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    }
+
+    function addKstDays(date, amount) {
+      var value = kstDateToUtc(date);
+      value.setUTCDate(value.getUTCDate() + amount);
+      return value.toISOString().slice(0, 10);
+    }
+
+    function resolveLogFitDate(text, now) {
+      var source = String(text || '');
+      var today = getKstDate(now);
+      var explicit = source.match(/(20\d{2})\s*[년./-]\s*(\d{1,2})\s*[월./-]\s*(\d{1,2})\s*일?/);
+      if (explicit) {
+        var date = [explicit[1], String(explicit[2]).padStart(2, '0'), String(explicit[3]).padStart(2, '0')].join('-');
+        return { date: date, certainty: 'certain', future: date > today };
+      }
+      if (/며칠\s*전|주말에?|이번\s*주말/.test(source)) return { date: null, certainty: 'uncertain', future: false };
+      if (/그저께|그제/.test(source)) {
+        var dayBeforeYesterday = addKstDays(today, -2);
+        return { date: dayBeforeYesterday, certainty: 'certain', future: false };
+      }
+      if (/어제/.test(source)) {
+        var yesterday = addKstDays(today, -1);
+        return { date: yesterday, certainty: 'certain', future: false };
+      }
+      var weekday = source.match(/지난\s*주\s*(일요일|월요일|화요일|수요일|목요일|금요일|토요일)/);
+      if (weekday) {
+        var target = LOGFIT_WEEKDAYS.indexOf(weekday[1]);
+        var currentWeekday = getKstParts(now).weekday;
+        var daysFromMonday = (currentWeekday + 6) % 7;
+        var previousMonday = addKstDays(today, -daysFromMonday - 7);
+        var resolved = addKstDays(previousMonday, target === 0 ? 6 : target - 1);
+        return { date: resolved, certainty: 'certain', future: false };
+      }
+      return { date: today, certainty: 'certain', future: false };
+    }
+
+    function cleanLogFitItem(value) {
+      return String(value || '').replace(/^(오늘|어제|그저께|그제|지난\s*주\s*\S+에?)\s*/, '')
+        .replace(/\s*(먹었어|먹었다|먹음|먹었어요|마셨어|마셨다|했어|했다|했어요|함)\s*$/, '')
+        .replace(/\s*(그리고|및)\s*$/, '').trim();
+    }
+
+    function makeLogFitId() {
+      logFitIdCounter += 1;
+      return 'logfit-' + Date.now().toString(36) + '-' + logFitIdCounter;
+    }
+
+    function normalizeLogFitRecord(record, now) {
+      var input = record || {};
+      var created = logFitDateValue(now);
+      var resolution = input.record_date ? { date: input.record_date, certainty: input.date_certainty || 'certain', future: input.record_date > getKstDate(created) } : resolveLogFitDate(input.raw_text, created);
+      var completion = input.completion || (input.type === 'exercise' ? 'completed' : 'completed');
+      if (resolution.certainty === 'uncertain') completion = 'uncertain';
+      if (resolution.future) completion = 'planned';
+      var normalized = {
+        id: input.id || makeLogFitId(),
+        type: input.type || 'meal',
+        raw_text: input.raw_text || '',
+        record_date: resolution.date,
+        created_at: input.created_at || created.toISOString(),
+        meal_period: input.meal_period || '',
+        item: input.item || '',
+        exercise_type: input.exercise_type || '',
+        duration_min: input.duration_min === undefined || input.duration_min === null || input.duration_min === '' ? null : Number(input.duration_min),
+        completion: completion,
+        status: input.status || completion
+      };
+      if (normalized.duration_min !== null && (!Number.isFinite(normalized.duration_min) || normalized.duration_min < 0)) normalized.duration_min = null;
+      if (!['meal', 'exercise', 'rest'].includes(normalized.type)) normalized.type = 'meal';
+      return normalized;
+    }
+
+    function parseLogFitSentence(text, now) {
+      var rawText = String(text || '').trim();
+      if (!rawText) return { rawText: rawText, records: [] };
+      var resolution = resolveLogFitDate(rawText, now);
+      var created = logFitDateValue(now);
+      var records = [];
+      var pieces = rawText.split(/\s*(?:,|，|\s+및\s+|\s+그리고\s+)\s*/).map(function (part) { return part.trim(); }).filter(Boolean);
+      pieces.forEach(function (piece) {
+        var period = piece.match(/^(아침|점심|저녁|간식)(?:에|은|는|으로)?\s*/);
+        var lower = piece;
+        var isRest = /(휴식|쉬었|쉬어|푹\s*잤|휴식을)/.test(lower);
+        var isExercise = /(운동|요가|걷기|걷고|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기)/.test(lower);
+        var duration = piece.match(/(\d+(?:\.\d+)?)\s*(시간|분)/);
+        if (isRest && !isExercise) {
+          records.push(normalizeLogFitRecord({ type: 'rest', raw_text: rawText, record_date: resolution.date, date_certainty: resolution.certainty, completion: resolution.certainty === 'uncertain' ? 'uncertain' : 'completed', item: cleanLogFitItem(piece) }, created));
+          return;
+        }
+        if (isExercise) {
+          var exerciseType = (piece.match(/(요가|걷기|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기|운동)/) || [null, ''])[1];
+          var planned = /(할\s*예정|할\s*거야?|하려고|계획|예정|하고\s*싶)/.test(piece);
+          var completion = resolution.certainty === 'uncertain' ? 'uncertain' : (planned || resolution.future ? 'planned' : 'completed');
+          records.push(normalizeLogFitRecord({ type: 'exercise', raw_text: rawText, record_date: resolution.date, date_certainty: resolution.certainty, exercise_type: exerciseType, duration_min: duration ? Number(duration[1]) * (duration[2] === '시간' ? 60 : 1) : null, completion: completion, item: cleanLogFitItem(piece) }, created));
+          return;
+        }
+        if (period || /(먹|마시|식사|아침|점심|저녁|간식)/.test(piece)) {
+          records.push(normalizeLogFitRecord({ type: 'meal', raw_text: rawText, record_date: resolution.date, date_certainty: resolution.certainty, meal_period: period ? period[1] : '', item: cleanLogFitItem(period ? piece.slice(period[0].length) : piece), completion: resolution.certainty === 'uncertain' ? 'uncertain' : 'completed' }, created));
+        }
+      });
+      return { rawText: rawText, records: records };
+    }
+
+    function getRepresentativeStatus(records) {
+      var list = Array.isArray(records) ? records : [];
+      if (list.some(function (record) { return record.type === 'exercise' && record.completion === 'completed'; })) return '운동 완료';
+      if (list.some(function (record) { return record.type === 'rest' && record.completion !== 'planned' && record.completion !== 'uncertain'; })) return '휴식';
+      if (list.some(function (record) { return record.type === 'exercise' && record.completion === 'planned'; })) return '운동 예정';
+      if (list.some(function (record) { return record.completion === 'uncertain' || record.record_date === null; })) return '확인 필요';
+      return '미기록';
+    }
+
+    function summarizeLogFitDay(records, date) {
+      var list = (Array.isArray(records) ? records : []).filter(function (record) { return record.record_date === date; });
+      var completedExercises = list.filter(function (record) { return record.type === 'exercise' && record.completion === 'completed'; });
+      return {
+        date: date,
+        mealCount: list.filter(function (record) { return record.type === 'meal'; }).length,
+        exerciseCount: completedExercises.length,
+        exerciseMinutes: completedExercises.reduce(function (sum, record) { return sum + (Number.isFinite(record.duration_min) ? record.duration_min : 0); }, 0),
+        missingExerciseTimeCount: completedExercises.filter(function (record) { return record.duration_min === null; }).length,
+        status: getRepresentativeStatus(list)
+      };
+    }
+
+    function summarizeLogFitWeek(records, startDate) {
+      var days = Array.from({ length: 7 }, function (_, index) { return summarizeLogFitDay(records, addKstDays(startDate, index)); });
+      return {
+        startDate: startDate,
+        endDate: addKstDays(startDate, 6),
+        days: days,
+        summaries: days,
+        mealCount: days.reduce(function (sum, day) { return sum + day.mealCount; }, 0),
+        exerciseCount: days.reduce(function (sum, day) { return sum + day.exerciseCount; }, 0),
+        exerciseMinutes: days.reduce(function (sum, day) { return sum + day.exerciseMinutes; }, 0),
+        missingExerciseTimeCount: days.reduce(function (sum, day) { return sum + day.missingExerciseTimeCount; }, 0),
+        missingDayCount: days.filter(function (day) { return day.status === '미기록'; }).length
+      };
+    }
+  </script>
+</body>
+</html>
