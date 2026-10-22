@@ -39,6 +39,25 @@ test('parses the core complex sentence into independent records', () => {
   result.records.forEach((record) => assert.strictEqual(record.raw_text, fixtures.complexSentence));
 });
 
+test('splits date-prefixed meal clauses joined by 먹고', () => {
+  const input = '오늘 점심은 김치찌개를 먹고 저녁에 요가 40분 했어.';
+  const result = context.parseLogFitSentence(input, now);
+  assert.strictEqual(result.records.length, 2);
+  assert.strictEqual(JSON.stringify(result.records.map((record) => record.type)), JSON.stringify(['meal', 'exercise']));
+  assert.strictEqual(result.records[0].meal_period, '점심');
+  assert.match(result.records[0].item, /김치찌개/);
+  assert.strictEqual(result.records[1].exercise_type, '요가');
+  assert.strictEqual(result.records[1].duration_min, 40);
+  result.records.forEach((record) => assert.strictEqual(record.raw_text, input));
+});
+
+test('uses generic 운동 for detection without naming an exercise type', () => {
+  const record = context.parseLogFitSentence('오늘 운동했어', now).records[0];
+  assert.strictEqual(record.type, 'exercise');
+  assert.strictEqual(record.exercise_type, null);
+  assert.strictEqual(record.completion, 'completed');
+});
+
 test('resolves KST explicit, relative, and unclear dates without guessing', () => {
   const relative = context.parseLogFitSentence(fixtures.dateCases[0].input, now).records[0];
   assert.strictEqual(relative.record_date, fixtures.dateCases[0].expectedDate);

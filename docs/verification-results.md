@@ -48,6 +48,17 @@ Browser: local `file:///home/jhkim/logfit-mvp/index.html`, desktop viewport 1280
 - **Refresh persistence:** confirmed records and dashboard metrics survived browser refresh through `localStorage`.
 - **Reload/layout:** LogFit reload persistence and desktop/narrow layout were browser-checked. Claims about Platen behavior, typing, Hangul composition, lamps, auto-typing, reset, or sound are unsupported by this independent repository and are intentionally not made.
 
+## Final review fix round
+
+- **Input:** `오늘 점심은 김치찌개를 먹고 저녁에 요가 40분 했어.`
+- **Expected:** 2 records (점심 meal and 40-minute 요가 exercise), both preserving the exact input as `raw_text`; the meal period is `점심`.
+- **Actual:** `node tests/task3.test.js` passed the regression assertion for 2 records, `점심`, `김치찌개`, `요가`, and `40` minutes.
+- **Input:** `오늘 운동했어`
+- **Expected:** one completed exercise record used for detection, with no named exercise type.
+- **Actual:** regression assertion passed with `exercise_type: null`.
+- **Result:** PASS
+
+All final-review checks also passed: `node tests/task2.test.js`, embedded JavaScript syntax validation, and `git diff --check`.
 ## Reproduction notes
 
 1. Open `index.html` directly.

@@ -152,7 +152,7 @@
         created_at: input.created_at || created.toISOString(),
         meal_period: input.meal_period || '',
         item: input.item || '',
-        exercise_type: input.exercise_type || '',
+        exercise_type: input.exercise_type || null,
         duration_min: input.duration_min === undefined || input.duration_min === null || input.duration_min === '' ? null : Number(input.duration_min),
         completion: completion,
         status: input.status || completion
@@ -169,9 +169,10 @@
       var resolution = resolveLogFitDate(parsingSource, now);
       var created = logFitDateValue(now);
       var records = [];
-      var pieces = parsingSource.split(/\s*(?:,|，|\s+및\s+|\s+그리고\s+)\s*/).map(function (part) { return part.trim(); }).filter(Boolean);
+      var pieces = parsingSource.replace(/\s+먹고\s+(?=(?:(?:오늘|어제|그저께|그제)\s*)?(?:아침|점심|저녁|간식)(?:에|은|는|으로)?\s)/g, ', ')
+        .split(/\s*(?:,|，|\s+및\s+|\s+그리고\s+)\s*/).map(function (part) { return part.trim(); }).filter(Boolean);
       pieces.forEach(function (piece) {
-        var period = piece.match(/^(아침|점심|저녁|간식)(?:에|은|는|으로)?\s*/);
+        var period = piece.match(/^(?:(?:오늘|어제|그저께|그제)\s*)?(아침|점심|저녁|간식)(?:에|은|는|으로)?\s*/);
         var lower = piece;
         var isRest = /(휴식|쉬었|쉬어|푹\s*잤|휴식을)/.test(lower);
         var isExercise = /(운동|요가|걷기|걷고|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기)/.test(lower);
@@ -181,7 +182,8 @@
           return;
         }
         if (isExercise) {
-          var exerciseType = (piece.match(/(요가|걷기|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기|운동)/) || [null, ''])[1];
+          var exerciseTypeMatch = piece.match(/(요가|걷기|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기)/);
+          var exerciseType = exerciseTypeMatch ? exerciseTypeMatch[1] : null;
           var planned = /(할\s*예정|할\s*거야?|하려고|계획|예정|하고\s*싶)/.test(piece);
           var completion = resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : (planned || resolution.future ? 'planned' : 'completed');
           records.push(normalizeLogFitRecord({ type: 'exercise', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, exercise_type: exerciseType, duration_min: duration ? Number(duration[1]) * (duration[2] === '시간' ? 60 : 1) : null, completion: completion, item: cleanLogFitItem(piece) }, created));
