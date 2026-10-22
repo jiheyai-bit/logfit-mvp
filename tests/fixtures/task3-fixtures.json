@@ -12,7 +12,8 @@
     {"name": "planned", "input": "2026년 10월 25일 요가 40분 할 예정", "expectedStatus": "운동 예정"},
     {"name": "no-record", "input": "오늘은 아무것도 기록하지 않음", "expectedStatus": "미기록"},
     {"name": "uncertain", "input": "운동했는지 모르겠어", "expectedStatus": "확인 필요"},
-    {"name": "completed-no-duration", "input": "오늘 달리기 했어", "expectedStatus": "운동 완료"}
+    {"name": "completed-no-duration", "input": "오늘 달리기 했어", "expectedStatus": "운동 완료"},
+    {"name": "completed-exercise-plus-rest", "input": "오늘 요가 40분, 오늘 휴식했어", "expectedStatus": "운동 완료", "expectedExerciseCount": 1, "expectedExerciseMinutes": 40, "expectedRestCount": 1}
   ],
   "weeklyRecords": [
     {"type":"meal","item":"샐러드","raw_text":"월요일 샐러드","record_date":"2026-10-19","completion":"completed"},

@@ -32,6 +32,8 @@ test('parses the core complex sentence into independent records', () => {
   assert.strictEqual(result.records.length, 3);
   assert.strictEqual(JSON.stringify(result.records.map((record) => record.type)), JSON.stringify(['meal', 'meal', 'exercise']));
   assert.strictEqual(JSON.stringify(result.records.map((record) => record.meal_period)), JSON.stringify(['아침', '점심', '']));
+  assert.strictEqual(result.records[0].duration_min, null);
+  assert.strictEqual(result.records[1].duration_min, null);
   assert.strictEqual(result.records[2].duration_min, 40);
   assert.ok(new Set(result.records.map((record) => record.id)).size === 3);
   result.records.forEach((record) => assert.strictEqual(record.raw_text, fixtures.complexSentence));
@@ -61,6 +63,18 @@ test('keeps exercise, rest, no-record, planned, and uncertain states distinct', 
   assert.strictEqual(statusFor(fixtures.stateCases[4].input), '운동 완료');
   assert.strictEqual(context.summarizeLogFitDay(completed, fixtures.referenceDate).exerciseCount, 1);
   assert.strictEqual(context.summarizeLogFitDay(completed, fixtures.referenceDate).exerciseMinutes, 0);
+});
+
+test('preserves same-day rest alongside completed exercise in summary and detail records', () => {
+  const fixture = fixtures.stateCases[5];
+  const records = context.parseLogFitSentence(fixture.input, now).records;
+  const summary = context.summarizeLogFitDay(records, fixtures.referenceDate);
+  const model = context.renderLogFitDashboard(records, fixtures.referenceDate);
+  assert.strictEqual(summary.status, fixture.expectedStatus);
+  assert.strictEqual(summary.exerciseCount, fixture.expectedExerciseCount);
+  assert.strictEqual(summary.exerciseMinutes, fixture.expectedExerciseMinutes);
+  assert.strictEqual(model.records.filter((record) => record.type === 'rest').length, fixture.expectedRestCount);
+  assert.strictEqual(model.records.some((record) => record.type === 'rest' && record.item.includes('휴식')), true);
 });
 
 test('aggregates a seven-day window by record date and excludes planned time', () => {

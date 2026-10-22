@@ -69,7 +69,14 @@
 ### 검증 결과
 
 - `node tests/task2.test.js`: 8개 PASS.
-- `node tests/task3.test.js`: 복합 문장, KST 날짜, 상태, 주간 집계, localStorage 지속성 5개 PASS.
+- `node tests/task3.test.js`: 복합 문장, KST 날짜, 상태, 같은 날 운동+휴식 보존, 주간 집계, localStorage 지속성 6개 PASS.
 - `index.html` 내장 JavaScript 문법 검사와 `git diff --check`: PASS.
-- 브라우저에서 복합 문장 저장, 새로고침 지속성, Platen 전환, 390px 좁은 화면을 확인했다.
+- 브라우저에서 복합 문장 저장, LogFit 새로고침 지속성, 390px 좁은 화면을 확인했다. Platen 동작은 이 독립 저장소의 검증 범위가 아니므로 주장하지 않는다.
 - 상세 입력·기대·실제·결과는 `docs/verification-results.md`에 기록했다.
+
+### Task 3 review fix round 1
+
+- `docs/evidence/`에 브라우저 harness의 verbatim DOM assertion과 Node 출력의 durable 사본을 추가했다.
+- 복합 문장의 두 식사에 `duration_min: null`을 명시적으로 검증했다.
+- 같은 날 완료 운동과 휴식 fixture를 추가하고 대표 상태, 운동 횟수·분, 휴식 보존을 검증했다.
+- 임시 screenshot 경로와 Platen 회귀 주장을 제거하고 LogFit reload/layout 검증으로 범위를 바로잡았다.
