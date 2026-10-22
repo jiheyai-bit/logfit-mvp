@@ -101,7 +101,8 @@
       var created = logFitDateValue(now);
       var resolution = input.record_date ? { date: input.record_date, certainty: input.date_certainty || 'certain', future: input.record_date > getKstDate(created) } : resolveLogFitDate(input.raw_text, created);
       var completion = input.completion || (input.type === 'exercise' ? 'completed' : 'completed');
-      if (resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(input.raw_text)) completion = 'uncertain';
+      var completionSource = input.source_fragment === undefined ? input.raw_text : input.source_fragment;
+      if (resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(completionSource)) completion = 'uncertain';
       if (resolution.future && completion !== 'uncertain') completion = 'planned';
       var normalized = {
         id: input.id || makeLogFitId(),
@@ -136,18 +137,18 @@
         var isExercise = /(운동|요가|걷기|걷고|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기)/.test(lower);
         var duration = piece.match(/(\d+(?:\.\d+)?)\s*(시간|분)/);
         if (isRest && !isExercise) {
-          records.push(normalizeLogFitRecord({ type: 'rest', raw_text: rawText, record_date: resolution.date, date_certainty: resolution.certainty, completion: resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : 'completed', item: cleanLogFitItem(piece) }, created));
+          records.push(normalizeLogFitRecord({ type: 'rest', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, completion: resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : 'completed', item: cleanLogFitItem(piece) }, created));
           return;
         }
         if (isExercise) {
           var exerciseType = (piece.match(/(요가|걷기|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기|운동)/) || [null, ''])[1];
           var planned = /(할\s*예정|할\s*거야?|하려고|계획|예정|하고\s*싶)/.test(piece);
           var completion = resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : (planned || resolution.future ? 'planned' : 'completed');
-          records.push(normalizeLogFitRecord({ type: 'exercise', raw_text: rawText, record_date: resolution.date, date_certainty: resolution.certainty, exercise_type: exerciseType, duration_min: duration ? Number(duration[1]) * (duration[2] === '시간' ? 60 : 1) : null, completion: completion, item: cleanLogFitItem(piece) }, created));
+          records.push(normalizeLogFitRecord({ type: 'exercise', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, exercise_type: exerciseType, duration_min: duration ? Number(duration[1]) * (duration[2] === '시간' ? 60 : 1) : null, completion: completion, item: cleanLogFitItem(piece) }, created));
           return;
         }
         if (period || /(먹|마시|식사|아침|점심|저녁|간식)/.test(piece)) {
-          records.push(normalizeLogFitRecord({ type: 'meal', raw_text: rawText, record_date: resolution.date, date_certainty: resolution.certainty, meal_period: period ? period[1] : '', item: cleanLogFitItem(period ? piece.slice(period[0].length) : piece), completion: resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : 'completed' }, created));
+          records.push(normalizeLogFitRecord({ type: 'meal', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, meal_period: period ? period[1] : '', item: cleanLogFitItem(period ? piece.slice(period[0].length) : piece), completion: resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : 'completed' }, created));
         }
       });
       return { rawText: rawText, records: records };
