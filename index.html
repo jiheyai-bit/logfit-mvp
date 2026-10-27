@@ -100,6 +100,12 @@
         var date = [explicit[1], String(explicit[2]).padStart(2, '0'), String(explicit[3]).padStart(2, '0')].join('-');
         return { date: date, certainty: 'certain', future: date > today };
       }
+      var monthDay = source.match(/(?:^|\s)(\d{1,2})\s*월\s*(\d{1,2})\s*일?/);
+      if (monthDay) {
+        var currentYear = getKstParts(now).year;
+        var monthDayDate = [String(currentYear), String(monthDay[1]).padStart(2, '0'), String(monthDay[2]).padStart(2, '0')].join('-');
+        return { date: monthDayDate, certainty: 'certain', future: monthDayDate > today };
+      }
       if (/며칠\s*전|주말에?|이번\s*주말/.test(source)) return { date: null, certainty: 'uncertain', future: false };
       if (/그저께|그제/.test(source)) {
         var dayBeforeYesterday = addKstDays(today, -2);
@@ -176,7 +182,8 @@
         var lower = piece;
         var isRest = /(휴식|쉬었|쉬어|푹\s*잤|휴식을)/.test(lower);
         var isExercise = /(운동|요가|걷기|걷고|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기)/.test(lower);
-        var duration = piece.match(/(\d+(?:\.\d+)?)\s*(시간|분)/);
+        var duration = piece.match(/(?:(\d+(?:\.\d+)?)\s*시간)(?:\s*(\d+(?:\.\d+)?)\s*분)?|(\d+(?:\.\d+)?)\s*분/);
+        var durationMinutes = duration ? (duration[1] ? Number(duration[1]) * 60 + (duration[2] ? Number(duration[2]) : 0) : Number(duration[3])) : null;
         if (isRest && !isExercise) {
           records.push(normalizeLogFitRecord({ type: 'rest', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, completion: resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : 'completed', item: cleanLogFitItem(piece) }, created));
           return;
@@ -186,7 +193,7 @@
           var exerciseType = exerciseTypeMatch ? exerciseTypeMatch[1] : null;
           var planned = /(할\s*예정|할\s*거야?|하려고|계획|예정|하고\s*싶)/.test(piece);
           var completion = resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : (planned || resolution.future ? 'planned' : 'completed');
-          records.push(normalizeLogFitRecord({ type: 'exercise', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, exercise_type: exerciseType, duration_min: duration ? Number(duration[1]) * (duration[2] === '시간' ? 60 : 1) : null, completion: completion, item: cleanLogFitItem(piece) }, created));
+          records.push(normalizeLogFitRecord({ type: 'exercise', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, exercise_type: exerciseType, duration_min: durationMinutes, completion: completion, item: cleanLogFitItem(piece) }, created));
           return;
         }
         if (period || /(먹|마시|식사|아침|점심|저녁|간식)/.test(piece)) {
