@@ -45,10 +45,14 @@
   <main class="app-shell">
     <header class="topbar"><div class="brand"><span class="brand-mark">L</span><span>LogFit</span></div><nav class="view-switch" aria-label="화면 전환"><button id="logfit-view-btn" aria-pressed="true">LogFit 대시보드</button><button id="platen-view-btn" aria-pressed="false">Platen</button></nav></header>
     <section id="logfit-view">
-      <div class="hero"><p class="eyebrow">Daily wellness log</p><h1>하루를 한 문장으로 기록하세요</h1><p>식사, 운동, 휴식을 자유롭게 적으면 저장 전에 직접 확인할 수 있어요.</p><div class="log-entry"><textarea id="logfit-input" aria-label="오늘의 기록" placeholder="예: 오늘 점심은 김치찌개를 먹고 저녁에 요가 40분 했어."></textarea><button id="logfit-save-btn" class="primary">기록 확인</button></div></div>
+      <div class="hero"><p class="eyebrow">Daily wellness log</p><h1>관찰하고, 다음 행동을 제안해요</h1><p>한 문장으로 기록하거나 요청하면 LogFit 코치가 판단 근거와 다음 선택지를 보여줘요.</p><div class="log-entry"><textarea id="logfit-input" aria-label="오늘의 기록 또는 요청" placeholder="한 문장으로 기록하거나 요청해 보세요."></textarea><button id="logfit-save-btn" class="primary">확인</button></div></div>
       <section id="logfit-plan-review" class="panel plan-review hidden" aria-live="polite"><h2>운동 계획 확인</h2><p class="muted">완료한 운동이 아니라 앞으로 할 운동으로 이해했어요. 저장 전에 확인해 주세요.</p><div id="logfit-plan-summary" class="plan-summary"></div><div class="weather-card"><strong id="logfit-weather-title">날씨 제안 대기</strong><p id="logfit-weather-message" class="muted">운동 시간을 정하면 날씨를 확인해 제안할게요.</p><small id="logfit-weather-meta" class="muted"></small></div><div class="plan-actions"><label class="muted">시작 시간 <input id="logfit-plan-time" class="plan-time-input" type="datetime-local"></label><button id="logfit-plan-approve-btn" class="primary" disabled>일정 승인</button><button id="logfit-plan-cancel-btn" class="secondary">취소</button></div><p id="logfit-plan-notice" class="notice hidden" role="alert"></p></section>
+      <section id="logfit-review" class="panel hidden" aria-live="polite"><h2>기록 확인</h2><div id="logfit-review-list" class="review-list"></div><p id="logfit-review-notice" class="notice hidden" role="alert"></p><button id="logfit-confirm-btn" class="primary">확인한 기록 저장</button></section>
       <section id="logfit-calendar-panel" class="panel hidden" aria-live="polite"><h2>운동 가능한 시간</h2><p id="logfit-calendar-status" class="muted">Google Calendar를 확인하고 있어요.</p><div id="logfit-calendar-windows" class="records-list"></div></section>
-      <div class="dashboard-grid"><section class="panel"><h2>오늘의 요약</h2><div id="logfit-meal-count" class="metric">0</div><p class="muted">식사 기록</p><div id="logfit-exercise-minutes" class="metric">0분</div><p class="muted">기록된 운동 시간</p></section><section class="panel"><h2>대표 상태</h2><div id="logfit-status" class="status-pill">미기록</div><p id="logfit-feedback" class="muted">오늘의 확인된 기록이 없습니다.</p></section><section class="panel"><h2>세부 기록</h2><div id="logfit-records"><p class="muted">아직 저장된 기록이 없습니다.</p></div></section></div>
+      <section id="logfit-next-suggestion" class="panel hidden" aria-live="polite"><h2>다음 제안</h2><p id="logfit-suggestion-reason" class="muted"></p><div id="logfit-suggestion-options" class="records-list"></div><div class="plan-actions"><button id="logfit-suggestion-approve" class="primary">승인</button><button id="logfit-suggestion-alternative" class="secondary">대안</button><button id="logfit-suggestion-reject" class="secondary">거절</button></div></section>
+      <section id="logfit-decision-log" class="panel"><h2>오늘의 판단 로그</h2><div id="logfit-decision-log-list"><p class="muted">아직 오늘의 판단 로그가 없습니다.</p></div></section>
+      <section id="logfit-coaching-metrics" class="panel"><h2>오늘의 코칭</h2><p class="muted">제안 N건 · 수용 · 거절 · 무응답 · 수용률 %</p><div id="logfit-coaching-metrics-values" class="metrics"><div class="metric"><label>제안</label><b>0건</b></div><div class="metric"><label>수용률</label><b>0%</b></div></div></section>
+      <section id="logfit-health-summary" class="panel"><h2>나의 건강 요약 · 최근 4주</h2><p class="muted">체중·체지방·근육량 카드는 다음 단계에서 연결합니다.</p></section>
       <section class="panel"><div class="topbar"><div><h2>최근 7일 리포트</h2><p class="muted">기록한 날짜 기준으로 집계합니다.</p></div><button id="logfit-export-btn" class="secondary">CSV 내보내기 (검증용)</button></div><div id="logfit-week" class="week-list"></div></section>
     </section>
     <section id="platen-view" class="panel hidden"><h1>Platen</h1><p>기존 Platen 화면 자리입니다. LogFit 대시보드와 독립적으로 전환됩니다.</p></section>
@@ -421,6 +425,26 @@
       return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (character) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]; });
     }
 
+    function renderCoachAgentState(state) {
+      var events = Array.isArray(state && state.events) ? state.events : [];
+      var logs = document.getElementById('logfit-decision-log-list');
+      var decisionEvents = events.filter(function (event) { return event.event_type === 'decision_log'; }).slice(-8).reverse();
+      if (logs) logs.innerHTML = decisionEvents.length ? '<div class="records-list">' + decisionEvents.map(function (event) { var metadata = event.metadata || {}; var decision = metadata.decision_log || {}; return '<div class="record-card"><strong>' + logFitEscapeHtml(decision.decision || metadata.kind || '판단') + ' · ' + logFitEscapeHtml(decision.status || metadata.status || '') + '</strong><span class="record-meta">' + logFitEscapeHtml(decision.reason || metadata.message || '근거 기록 없음') + '</span><small class="record-meta">도구: ' + logFitEscapeHtml((decision.tools || []).join(', ')) + '</small></div>'; }).join('') + '</div>' : '<p class="muted">아직 오늘의 판단 로그가 없습니다.</p>';
+      var pending = events.map(function (event) { return event.metadata || {}; }).reverse().find(function (metadata) { return metadata.suggestion && metadata.suggestion.response === 'none'; });
+      var suggestionPanel = document.getElementById('logfit-next-suggestion');
+      if (suggestionPanel) suggestionPanel.classList.toggle('hidden', !pending);
+      if (pending) {
+        var reason = document.getElementById('logfit-suggestion-reason');
+        var options = document.getElementById('logfit-suggestion-options');
+        if (reason) reason.textContent = pending.suggestion.reason || '판단 근거를 확인해 주세요.';
+        if (options) options.innerHTML = (pending.suggestion.options || []).map(function (option) { var emoji = option.activity === '러닝' ? '🏃‍♀️' : option.activity === '요가' ? '🧘‍♀️' : '💪'; return '<div class="record-card"><strong>' + logFitEscapeHtml(option.label + ' · ' + emoji + ' ' + option.time + ' ' + option.activity + ' ' + option.duration_min + '분') + '</strong><span class="record-meta">' + (option.indoor ? '실내' : '야외') + '</span></div>'; }).join('');
+      }
+      var suggestions = events.map(function (event) { return event.metadata && event.metadata.suggestion; }).filter(Boolean);
+      var accepted = suggestions.filter(function (suggestion) { return suggestion.response === 'accepted'; }).length;
+      var metric = document.getElementById('logfit-coaching-metrics-values');
+      if (metric) metric.innerHTML = '<div class="metric"><label>제안</label><b>' + suggestions.length + '건</b></div><div class="metric"><label>수용</label><b>' + accepted + '건</b></div><div class="metric"><label>수용률</label><b>' + (suggestions.length ? Math.round(accepted / suggestions.length * 100) : 0) + '%</b></div>';
+    }
+
     function loadLogFitRecords() {
       try {
         var stored = localStorage.getItem(LOGFIT_STORAGE_KEY);
@@ -432,8 +456,9 @@
     function loadLogFitBridgeRecords() {
       if (typeof fetch !== 'function') return Promise.resolve([]);
       return fetch('http://127.0.0.1:8787/api/state').then(function (response) { if (!response.ok) throw new Error('bridge_http_' + response.status); return response.json(); }).then(function (state) {
+        renderCoachAgentState(state);
         var external = Array.isArray(state.records) ? state.records.map(function (record) {
-          return normalizeLogFitRecord({ id: record.id || record.record_id, type: 'exercise', raw_text: record.raw_text, record_date: record.record_date, exercise_type: record.exercise_type || record.activity_name, duration_min: record.duration_min, completion: 'completed', status: 'completed' }, record.created_at);
+          return normalizeLogFitRecord({ id: record.id || record.record_id, type: record.type || 'exercise', raw_text: record.raw_text, record_date: record.record_date, meal_period: record.meal_period, item: record.item || record.activity_name, exercise_type: record.exercise_type || record.activity_name, duration_min: record.duration_min, completion: 'completed', status: 'completed' }, record.created_at);
         }) : [];
         var local = loadLogFitRecords();
         var merged = local.concat(external.filter(function (record) { return !local.some(function (item) { return item.id === record.id; }); }));
