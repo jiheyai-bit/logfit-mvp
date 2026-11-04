@@ -44,6 +44,8 @@ def handle(event_type: str, context: dict):
             print(f'[logfit-router] failed: {routed.stderr[-300:]}')
             return
         result = json.loads(routed.stdout or '{}')
+        if result.get('kind') == 'other':
+            return
         if result.get('kind') == 'request':
             planned = subprocess.run(
                 ['node', str(PLAN_REQUEST), json.dumps({'text': message}, ensure_ascii=False)],

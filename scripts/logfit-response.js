@@ -95,7 +95,8 @@ function handleTelegramResponse(reply, inputState = {}, now = new Date(), option
   const pending = latestPending(state);
   if (!pending) {
     const latestSuggestion = (state.events || []).map((event) => event && event.metadata && event.metadata.suggestion).filter(Boolean).at(-1);
-    if (latestSuggestion && latestSuggestion.response && latestSuggestion.response !== 'none') return { status: 'duplicate', state, message: '이미 처리됐어요.' };
+    const normalized = normalizeResponse(reply);
+    if (latestSuggestion && latestSuggestion.response && latestSuggestion.response !== 'none' && normalized.kind !== 'other') return { status: 'duplicate', state, message: '이미 처리됐어요.' };
     return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
   }
   const metadata = pending.event.metadata || {};

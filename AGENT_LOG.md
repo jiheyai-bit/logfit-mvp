@@ -367,3 +367,20 @@
 - 날씨 알림 병합 테스트: PASS.
 - 승인 응답의 plan item reminder·cron ID 테스트: PASS.
 - 실제 runtime plan item: `plan-item-1`, 06:00 러닝 30분, 05:30 알림, Job `360294886eb8`.
+
+## 2026-11-05 — 응답자 단일화와 기록 정리
+
+### 작업 범위
+
+- 대기 중인 suggestion·기록 확인 응답은 LogFit 응답 처리기가 먼저 처리한다.
+- 대기 중인 것이 없는 일반 문장은 hook이 출력하지 않고 일반 대화 에이전트로 넘긴다.
+- `/home/jhkim/workout_log.md` 중복 파일을 삭제했다.
+- LogFit runtime records를 11월 4일 공복 유산소 5km와 하체 근력운동 60분, 총 2건으로 정리했다.
+- 폴링 → Gateway hook → 응답 처리기 승인과 일반 대화 handoff 통합 테스트를 추가했다.
+
+### 검증
+
+- `node tests/logfit-hook-integration.test.js`: PASS.
+- 응답·날씨 병합·Task 3·후속 알림 테스트: PASS.
+- 실제 11월 4일 records: 2건, 공복 유산소 32.5분·하체 근력운동 60분.
+- 최신 hook 설치 후 Gateway 재시작: PASS.
