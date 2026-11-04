@@ -404,3 +404,25 @@
 - 브리지 서버 `http://127.0.0.1:8787/health`: PASS.
 - HTTP 화면에서 판단 로그·수용률·11월 4일 92.5분 집계 표시: PASS.
 - 공유 브라우저 화면 확인: PASS.
+
+## 2026-11-05 — Google Calendar 인증·브리지 복구
+
+### 원인
+
+- 실제 gws 인증 소스: `/home/jhkim/.config/gws/client_secret.json` 기반 OAuth2.
+- 사용자: `jiheyai@gmail.com`.
+- 환경변수 access token·credentials 파일은 사용되지 않았다.
+- `credentials.enc`에는 Calendar read-only scope가 있었지만, `token_cache.json`의 이전 access token이 재사용되어 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`가 발생했다.
+
+### 조치
+
+- 기존 `token_cache.json`을 백업하고 삭제해 새 scope의 access token을 발급하게 했다.
+- 브리지를 재시작했다.
+- `gws calendar +agenda` 조회 성공을 확인했다.
+- `+agenda` 응답의 `events` 형식을 브리지 Calendar 정규화 함수가 읽도록 수정했다.
+
+### 최종 확인
+
+- `/health`: `ok: true`.
+- `/api/calendar/windows`: `connected: true`, `source: Google Calendar`, `events_considered: 2`.
+- 기존 fallback은 API 오류 시 계속 유지된다.

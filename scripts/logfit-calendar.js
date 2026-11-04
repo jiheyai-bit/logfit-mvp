@@ -13,11 +13,12 @@ function formatMinutes(value) {
 }
 
 function normalizeAgenda(data) {
-  return (Array.isArray(data && data.items) ? data.items : []).filter((item) => item.status !== 'cancelled').map((item) => ({
+  const source = Array.isArray(data && data.items) ? data.items : Array.isArray(data && data.events) ? data.events : [];
+  return source.filter((item) => item.status !== 'cancelled').map((item) => ({
     title: item.summary || '일정',
-    start: item.start && (item.start.dateTime || item.start.date) || null,
-    end: item.end && (item.end.dateTime || item.end.date) || null,
-    all_day: Boolean(item.start && item.start.date)
+    start: typeof item.start === 'string' ? item.start : item.start && (item.start.dateTime || item.start.date) || null,
+    end: typeof item.end === 'string' ? item.end : item.end && (item.end.dateTime || item.end.date) || null,
+    all_day: Boolean(item.start && typeof item.start === 'object' && item.start.date)
   })).filter((item) => item.start && item.end);
 }
 

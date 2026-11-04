@@ -17,4 +17,10 @@ assert.ok(windows.some((window) => window.start === '19:45' && window.end === '2
 const fallback = findExerciseWindows([], '2026-11-05', { day_start: '05:30', day_end: '06:30', duration_min: 30, buffer_min: 0, step_min: 30 });
 assert.deepStrictEqual(fallback, [{ start: '05:30', end: '06:00' }, { start: '06:00', end: '06:30' }]);
 
+const agendaEvents = normalizeAgenda({ events: [
+  { summary: '캘린더 일정', start: '2026-11-05T18:00:00+09:00', end: '2026-11-05T19:00:00+09:00' }
+] });
+assert.strictEqual(agendaEvents.length, 1);
+assert.strictEqual(agendaEvents[0].title, '캘린더 일정');
+
 console.log('PASS calendar events become exercise windows with a no-calendar fallback');
