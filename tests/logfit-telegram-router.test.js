@@ -16,4 +16,14 @@ assert.strictEqual(request.kind, 'request');
 assert.strictEqual(request.status, 'awaiting_plan_chain');
 assert.match(request.message, /계획/);
 
+const planned = routeTelegramMessage('내일 운동 계획 세워줘', new Date('2026-11-05T00:00:00+09:00'), {
+  date: '2026-11-06',
+  calendar: { connected: true, windows: [{ start: '06:00', end: '06:30' }] },
+  forecast: { temperature_c: 6, precipitation_probability: 0, wind_speed_kmh: 8, precipitation_mm: 0, snowfall_cm: 0, forecast_at: '2026-11-06T06:00+09:00', source: 'Open-Meteo' },
+  recentRecords: []
+});
+assert.strictEqual(planned.status, 'awaiting_user_approval');
+assert.match(planned.message, /🏃‍♀️|🧘‍♀️|💪/);
+assert.match(planned.message, /6℃/);
+
 console.log('PASS Telegram routes record, schedule, and request intents');

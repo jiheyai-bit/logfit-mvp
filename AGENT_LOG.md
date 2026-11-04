@@ -307,3 +307,26 @@
 - 기존 Task 2·Task 3·LogFit 2.0·브리지·Calendar·Telegram·날씨 회귀 테스트: 전체 PASS.
 - `index.html` 내장 JavaScript 문법 검사: PASS.
 - `git diff --check`: PASS.
+
+## 2026-11-05 — Phase 1-2 멀티스텝 계획 체인
+
+### 작업 범위
+
+- Calendar 빈 시간, 날씨 수치, 최근 7일 기록을 순서대로 읽는 계획 체인을 추가했다.
+- 제안의 `options`를 문자열이 아닌 `{label, date, time, activity, body_part, duration_min, indoor}` 객체로 저장했다.
+- 제안 근거에 캘린더 시간과 기온·강수확률·풍속을 실제 값으로 기록한다.
+- Calendar·날씨 실패 시 기본 슬롯과 날씨 미확인 fallback을 사용한다.
+- 최근 48시간 같은 근력 부위를 회피하는 규칙을 추가했다.
+- 승인 시 plan item ID와 cron ID를 `executed_action`에 기록하는 구조를 추가했다.
+- 24시간 무응답 제안을 `none`으로 확정하는 만료 함수를 추가했다.
+- 05:30 날씨 알림과 같은 시각의 계획 알림은 기존 날씨 cron ID를 사용해 합치는 판단 함수를 추가했다.
+- 계획 승인 저장을 위해 브리지에 `plans`와 `/api/plans`를 추가했다.
+- Telegram 계획 요청은 실제 체인 실행 결과와 수치 근거를 포함한 제안 메시지를 생성한다.
+
+### 검증
+
+- 전체 회귀 테스트: PASS.
+- 계획 체인 정상 실행·Calendar 실패·날씨 실패 테스트: PASS.
+- 제안 객체 구조·수치 근거·48시간 부위 회피·승인 실행 ID·무응답 만료·알림 병합 테스트: PASS.
+- `index.html` JavaScript 및 Python hook 문법 검사: PASS.
+- `git diff --check`: PASS.

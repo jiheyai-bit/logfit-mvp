@@ -12,9 +12,9 @@ const statePath = path.join(runtimeDir, 'state.json');
 function readState() {
   try {
     const value = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-    return value && typeof value === 'object' ? value : { schedules: [], events: [], records: [] };
+    return value && typeof value === 'object' ? value : { schedules: [], events: [], records: [], plans: [] };
   } catch (_) {
-    return { schedules: [], events: [], records: [] };
+    return { schedules: [], events: [], records: [], plans: [] };
   }
 }
 
@@ -54,6 +54,16 @@ function appendEvent(event) {
   state.events.push(item);
   writeState(state);
   return item;
+}
+
+function upsertPlan(plan) {
+  if (!plan || !plan.plan_id) throw new Error('plan_id is required');
+  const state = readState();
+  if (!Array.isArray(state.plans)) state.plans = [];
+  const normalized = { plan_id: String(plan.plan_id), week_start: plan.week_start || null, items: Array.isArray(plan.items) ? plan.items : [], adjustments: Array.isArray(plan.adjustments) ? plan.adjustments : [], updated_at: new Date().toISOString() };
+  const index = state.plans.findIndex((item) => item.plan_id === normalized.plan_id);
+  if (index >= 0) state.plans[index] = { ...state.plans[index], ...normalized }; else state.plans.push(normalized);
+  return writeState(state).plans.find((item) => item.plan_id === normalized.plan_id);
 }
 
 function upsertCompletion(record) {
@@ -100,13 +110,13 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
       const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
       return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
     }
-    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/plans'].includes(req.url)) return json(res, 404, { error: 'not_found' });
     let body = '';
     req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
     req.on('end', () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : upsertCompletion(value);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }
     });
@@ -117,4 +127,4 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
 
 if (require.main === module) startServer();
 
-module.exports = { readState, writeState, upsertSchedule, appendEvent, upsertCompletion, startServer, statePath };
+module.exports = { readState, writeState, upsertSchedule, appendEvent, upsertPlan, upsertCompletion, startServer, statePath };

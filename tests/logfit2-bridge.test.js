@@ -18,6 +18,10 @@ assert.strictEqual(updated.status, 'scheduled');
 assert.strictEqual(bridge.readState().schedules.length, 1);
 assert.strictEqual(bridge.readState().schedules[0].cron_job_id, 'cron-test-1');
 
+const plan = bridge.upsertPlan({ plan_id: 'plan-test-1', week_start: '2026-11-02', items: [{ item_id: 'item-1', activity: '러닝', date: '2026-11-06', time: '06:00', duration_min: 30, indoor: false, status: 'planned' }] });
+assert.strictEqual(plan.items[0].item_id, 'item-1');
+assert.strictEqual(bridge.readState().plans.length, 1);
+
 const event = bridge.appendEvent({ schedule_id: 'schedule-test-1', event_type: 'suggestion_shown' });
 assert.strictEqual(event.schedule_id, 'schedule-test-1');
 assert.strictEqual(bridge.readState().events.length, 1);

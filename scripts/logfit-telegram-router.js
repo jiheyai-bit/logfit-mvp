@@ -3,6 +3,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const { classifyInput, buildRecordConfirmation } = require('./logfit-intent');
+const { buildPlanSuggestion, formatPlanSuggestionMessage } = require('./logfit-plan-chain');
 
 let parserContext;
 function getParserContext() {
@@ -17,7 +18,7 @@ function getParserContext() {
   return parserContext;
 }
 
-function routeTelegramMessage(text, now = new Date()) {
+function routeTelegramMessage(text, now = new Date(), planContext = null) {
   const classification = classifyInput(text);
   if (classification.kind === 'record') {
     const parsed = getParserContext().parseLogFitSentence(text, now);
@@ -28,6 +29,10 @@ function routeTelegramMessage(text, now = new Date()) {
     return { ...classification, status: plan.status === 'awaiting_time_confirmation' ? plan.status : 'awaiting_user_approval', plan, message: plan.status === 'awaiting_time_confirmation' ? '미래 운동 계획으로 이해했어요. 정확한 시작 시간을 알려주세요.' : '미래 운동 계획으로 이해했어요. 일정 승인 여부를 알려주세요.' };
   }
   if (classification.kind === 'request') {
+    if (planContext) {
+      const suggestion = buildPlanSuggestion(planContext);
+      return { ...classification, status: 'awaiting_user_approval', suggestion, message: formatPlanSuggestionMessage(suggestion) };
+    }
     return { ...classification, status: 'awaiting_plan_chain', message: '운동 계획 요청으로 이해했어요. 캘린더·날씨·최근 기록을 확인해 제안할게요.' };
   }
   return { ...classification, status: 'ignored', message: '기록이나 운동 계획 요청으로 이해하기 어려워요. 한 문장으로 다시 알려주세요.' };

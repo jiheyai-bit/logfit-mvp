@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 PROJECT_ROOT = Path('/home/jhkim/logfit-mvp')
 PARSER = PROJECT_ROOT / 'scripts' / 'logfit-completion.js'
 ROUTER = PROJECT_ROOT / 'scripts' / 'logfit-telegram-router.js'
+PLAN_REQUEST = PROJECT_ROOT / 'scripts' / 'logfit-plan-request.js'
 EVENT_WRITER = PROJECT_ROOT / 'scripts' / 'logfit-telegram-event.js'
 SCHEDULE_ID = 'routine-hangang-5km-fasted'
 WEATHER_SCHEDULE_ID = 'routine-hangang-5km-weather'
@@ -28,13 +29,22 @@ def handle(event_type: str, context: dict):
             print(f'[logfit-router] failed: {routed.stderr[-300:]}')
             return
         result = json.loads(routed.stdout or '{}')
+        if result.get('kind') == 'request':
+            planned = subprocess.run(
+                ['node', str(PLAN_REQUEST), json.dumps({'text': message}, ensure_ascii=False)],
+                cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=15, check=False,
+            )
+            if planned.returncode == 0:
+                result = json.loads(planned.stdout or '{}')
+            else:
+                print(f'[logfit-plan] fallback: {planned.stderr[-300:]}')
         now = datetime.now(ZoneInfo('Asia/Seoul')).isoformat()
         decision = {
             'at': now,
             'decision': result.get('kind'),
             'inputs': {'channel': 'telegram', 'text': message},
             'reason': result.get('reason'),
-            'tools': ['classifyInput', 'parseLogFitSentence'] if result.get('kind') == 'record' else ['classifyInput'],
+            'tools': [step.get('step') for step in result.get('steps', [])] or (['classifyInput', 'parseLogFitSentence'] if result.get('kind') == 'record' else ['classifyInput']),
             'status': 'waiting' if result.get('status', '').startswith('awaiting_') else 'proposed',
         }
         subprocess.run(
@@ -48,6 +58,8 @@ def handle(event_type: str, context: dict):
                     'message': result.get('message'),
                     'records': result.get('records', []),
                     'plan': result.get('plan'),
+                    'suggestion': result.get('suggestion'),
+                    'steps': result.get('steps', []),
                 },
             }, ensure_ascii=False)],
             cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=5, check=False,
