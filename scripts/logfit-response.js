@@ -80,12 +80,17 @@ function handleRecordResponse(reply, state, pending, now) {
   if (choice.kind === 'save') {
     const records = pending.event.metadata.records || [];
     if (!Array.isArray(state.records)) state.records = [];
+    let savedCount = 0;
     records.forEach((record, index) => {
       const duplicate = state.records.some((item) => item.raw_text === record.raw_text && item.record_date === record.record_date);
-      if (!duplicate) state.records.push({ ...record, id: record.id || `telegram-record-${Date.now()}-${index}`, completion: record.completion || 'completed', source: 'telegram_confirmed' });
+      if (!duplicate) {
+        state.records.push({ ...record, id: record.id || `telegram-record-${Date.now()}-${index}`, completion: record.completion || 'completed', source: 'telegram_confirmed' });
+        savedCount += 1;
+      }
     });
-    updateEvent(state, pending.index, { status: 'executed', confirmation: 'saved' });
-    return { status: 'saved', state, message: `확인한 기록 ${records.length}건을 저장했어요.` };
+    updateEvent(state, pending.index, { status: 'executed', confirmation: 'saved', duplicate: savedCount === 0 });
+    if (savedCount === 0) return { status: 'duplicate', state, message: '이미 저장된 기록이에요.' };
+    return { status: 'saved', state, message: `확인한 기록 ${savedCount}건을 저장했어요.` };
   }
   if (choice.kind === 'edit') return { status: 'edit_requested', state, message: '수정할 기록 내용을 다시 보내주세요.' };
   if (choice.kind === 'cancel') { updateEvent(state, pending.index, { status: 'cancelled', confirmation: 'cancelled' }); return { status: 'cancelled', state, message: '기록을 저장하지 않고 취소했어요.' }; }

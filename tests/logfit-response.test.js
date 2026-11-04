@@ -51,6 +51,10 @@ const saved = handleTelegramResponse('저장', recordState, new Date(), {});
 assert.strictEqual(saved.status, 'saved');
 assert.strictEqual(saved.state.records.length, 1);
 assert.match(saved.message, /저장했어요/);
+const duplicateRecord = handleTelegramResponse('저장', { events: [{ event_type: 'decision_log', metadata: { kind: 'record', status: 'awaiting_confirmation', records: [{ raw_text: '3km 달리기 성공', record_date: '2026-11-05', activity_name: '러닝', distance_km: 3 }] } }], records: [{ raw_text: '3km 달리기 성공', record_date: '2026-11-05', activity_name: '러닝', distance_km: 3 }] }, new Date(), {});
+assert.strictEqual(duplicateRecord.status, 'duplicate');
+assert.strictEqual(duplicateRecord.message, '이미 저장된 기록이에요.');
+assert.strictEqual(duplicateRecord.state.records.length, 1);
 
 const bodySaved = handleTelegramResponse('저장', { events: [{ event_type: 'decision_log', metadata: { kind: 'body_stats', status: 'awaiting_confirmation', body_stats: { record_date: '2026-11-05', values: { weight_kg: 62.4, body_fat_pct: 27.8, muscle_kg: 23.1 } } } }], body_stats: [] }, new Date(), {});
 assert.strictEqual(bodySaved.status, 'saved');
