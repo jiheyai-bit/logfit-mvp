@@ -47,17 +47,18 @@ function buildPlanSuggestion(context = {}) {
   const date = context.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
   const calendar = context.calendar;
   const forecast = context.forecast;
-  const windows = calendar && Array.isArray(calendar.windows) && calendar.windows.length ? calendar.windows : [{ start: '05:30', end: '06:00' }];
+  const windows = calendar && Array.isArray(calendar.windows) && calendar.windows.length ? calendar.windows : [{ start: '06:00', end: '06:30' }, { start: '07:30', end: '08:00' }];
+  const selectedWindows = windows.slice().sort((a, b) => (a.start === '06:00' ? -1 : b.start === '06:00' ? 1 : a.start.localeCompare(b.start)));
   const counts = recentActivityCounts(context.recentRecords);
   const preferred = ACTIVITIES.slice().sort((a, b) => counts[a.activity] - counts[b.activity])[0];
   const weatherBad = forecast && (forecast.temperature_c < 5 || forecast.temperature_c > 25 || forecast.precipitation_probability > 30 || forecast.wind_speed_kmh > 25 || forecast.precipitation_mm > 0 || forecast.snowfall_cm > 0);
   const primary = weatherBad && preferred.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : preferred;
-  const primaryWindow = windows[0];
+  const primaryWindow = selectedWindows[0];
   const alternative = primary.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : { activity: '러닝', body_part: null, indoor: false, emoji: '🏃‍♀️' };
   const options = [primary, alternative].map((item, index) => ({
     label: index === 0 ? '1안' : '대안',
     date,
-    time: windows[index] ? windows[index].start : primaryWindow.start,
+    time: selectedWindows[index] ? selectedWindows[index].start : primaryWindow.start,
     activity: item.activity,
     body_part: item.body_part,
     duration_min: 30,

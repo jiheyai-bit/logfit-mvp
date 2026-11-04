@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 PROJECT_ROOT = Path('/home/jhkim/logfit-mvp')
 PARSER = PROJECT_ROOT / 'scripts' / 'logfit-completion.js'
 ROUTER = PROJECT_ROOT / 'scripts' / 'logfit-telegram-router.js'
+RESPONSE = PROJECT_ROOT / 'scripts' / 'logfit-response-cli.js'
 PLAN_REQUEST = PROJECT_ROOT / 'scripts' / 'logfit-plan-request.js'
 EVENT_WRITER = PROJECT_ROOT / 'scripts' / 'logfit-telegram-event.js'
 SCHEDULE_ID = 'routine-hangang-5km-fasted'
@@ -20,6 +21,20 @@ def handle(event_type: str, context: dict):
     message = context.get('message', '')
     if not isinstance(message, str) or not message.strip():
         return
+    try:
+        response_result = subprocess.run(
+            ['node', str(RESPONSE), json.dumps({'text': message}, ensure_ascii=False)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=5, check=False,
+        )
+        if response_result.returncode == 0:
+            response = json.loads(response_result.stdout or '{}')
+            if response.get('status') != 'no_pending':
+                print(f"[logfit-response] status={response.get('status')}")
+                if response.get('message'):
+                    print(response['message'])
+                return
+    except Exception as error:
+        print(f'[logfit-response] hook error: {error}')
     try:
         routed = subprocess.run(
             ['node', str(ROUTER), json.dumps({'text': message}, ensure_ascii=False)],

@@ -330,3 +330,23 @@
 - 제안 객체 구조·수치 근거·48시간 부위 회피·승인 실행 ID·무응답 만료·알림 병합 테스트: PASS.
 - `index.html` JavaScript 및 Python hook 문법 검사: PASS.
 - `git diff --check`: PASS.
+
+## 2026-11-05 — Phase 1 응답 처리 경로
+
+### 작업 범위
+
+- 가장 최근 대기 중인 suggestion 또는 기록 확인을 Telegram 응답에 매핑한다.
+- `1안 승인`, `대안 선택`, `거절`, `저장`, `수정`, `취소` 텍스트 응답을 처리한다.
+- 승인 시 plan item 저장, executed_action의 plan item ID·cron ID 기록, 중복 알림 병합 판단을 수행한다.
+- 거절 1회는 대안을 재제안하고, 두 번째 거절은 종료한다.
+- 같은 suggestion의 중복 응답은 실행하지 않고 이미 처리된 응답으로 반환한다.
+- 기록 확인 저장·수정·취소와 대기 없음 응답을 처리한다.
+- Gateway hook이 응답 처리 경로를 일반 입력 판별보다 먼저 실행한다.
+- fallback 계획의 첫 제안 시간을 06:00으로 고정했다.
+
+### 검증
+
+- 승인·대안·거절 재제안·두 번째 거절·중복 응답·대기 없음·기록 저장 테스트: PASS.
+- 실제 임시 Gateway hook 실행에서 계획 제안 후 `1안 승인`이 plan item과 executed_action을 저장하는 것을 확인했다.
+- 기존 Task 2·Task 3·LogFit 2.0·브리지 회귀 테스트: PASS.
+- 내장 JavaScript 문법 검사와 `git diff --check`: PASS.

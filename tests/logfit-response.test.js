@@ -1,0 +1,51 @@
+const assert = require('assert');
+const { handleTelegramResponse } = require('../scripts/logfit-response');
+
+function suggestionEvent() {
+  return { event_type: 'decision_log', occurred_at: '2026-11-05T00:00:00.000Z', metadata: {
+    kind: 'request', status: 'awaiting_user_approval', suggestion: {
+      kind: 'plan', created_at: '2026-11-05T00:00:00.000Z', response: 'none', response_sec: null,
+      options: [
+        { label: '1안', date: '2026-11-06', time: '06:00', activity: '러닝', body_part: null, duration_min: 30, indoor: false },
+        { label: '대안', date: '2026-11-06', time: '19:30', activity: '요가', body_part: null, duration_min: 50, indoor: true }
+      ], executed_action: null
+    }
+  } };
+}
+
+const approved = handleTelegramResponse('1안 승인', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), {
+  registerCron: () => 'cron-plan-1'
+});
+assert.strictEqual(approved.status, 'accepted');
+assert.strictEqual(approved.state.plans[0].items[0].item_id, 'plan-item-1');
+assert.strictEqual(approved.state.events[0].metadata.suggestion.executed_action.cron_job_id, 'cron-plan-1');
+assert.match(approved.message, /🏃‍♀️.*06:00/);
+
+const alternative = handleTelegramResponse('대안 선택', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), {
+  registerCron: () => 'cron-plan-2'
+});
+assert.strictEqual(alternative.state.plans[0].items[0].activity, '요가');
+assert.match(alternative.message, /🧘‍♀️.*19:30/);
+
+const firstReject = handleTelegramResponse('거절', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), { registerCron: () => 'unused' });
+assert.strictEqual(firstReject.status, 'reoffered');
+assert.strictEqual(firstReject.state.events.length, 2);
+const secondReject = handleTelegramResponse('거절', firstReject.state, new Date('2026-11-05T00:01:12.000Z'), { registerCron: () => 'unused' });
+assert.strictEqual(secondReject.status, 'rejected');
+assert.match(secondReject.message, /종료/);
+
+const duplicate = handleTelegramResponse('1안 승인', approved.state, new Date('2026-11-05T00:01:12.000Z'), { registerCron: () => { throw new Error('must not register'); } });
+assert.strictEqual(duplicate.status, 'duplicate');
+assert.match(duplicate.message, /이미 처리됐어요/);
+
+const noPending = handleTelegramResponse('저장', { events: [], records: [], plans: [] }, new Date(), {});
+assert.strictEqual(noPending.status, 'no_pending');
+assert.match(noPending.message, /응답할 제안이 없어요/);
+
+const recordState = { events: [{ event_type: 'decision_log', metadata: { kind: 'record', status: 'awaiting_confirmation', records: [{ type: 'exercise', exercise_type: '하체 근력운동', duration_min: 60, record_date: '2026-11-04', raw_text: '11월 4일 하체 근력운동 1시간 완료', completion: 'completed' }] } }], records: [] };
+const saved = handleTelegramResponse('저장', recordState, new Date(), {});
+assert.strictEqual(saved.status, 'saved');
+assert.strictEqual(saved.state.records.length, 1);
+assert.match(saved.message, /저장했어요/);
+
+console.log('PASS Telegram approval, alternative, rejection, duplicate, no-pending, and record-save responses');
