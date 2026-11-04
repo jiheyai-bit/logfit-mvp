@@ -13,3 +13,5 @@ Thumbs.db
 coverage/
 *.log
 *.csv
+.logfit-runtime/
+.superpowers/brainstorm/

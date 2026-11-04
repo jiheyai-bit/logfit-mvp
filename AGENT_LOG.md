@@ -129,3 +129,161 @@
 - 브라우저 확인 결과:
   - PT근력운동: `2026-10-21`, `90분`
   - 조깅: `2026-10-21`, `30분`
+
+## 2026-11-04 — LogFit 2.0 날씨 제안·Telegram 준비
+
+### 작업 범위
+
+- 작업 브랜치: `feat/logfit-2-agent`
+- 기존 `index.html` MVP의 자연어 기록·일간·주간 집계 흐름은 유지했다.
+- 미래 운동 계획을 완료 운동과 분리하고, 시간이 없는 표현은 임의 확정하지 않도록 계획 확인 UI를 추가했다.
+- 명시적 운동 시간, `schedule_id`, `planned_start_at`, `reminder_at`, `timezone`, `cron_job_id`, `notification_status` 구조를 추가했다.
+- Open-Meteo 기반 서울 기본 위치의 러닝 날씨 제안과 API 실패 fallback을 추가했다.
+- 로컬 브리지와 승인 가드 Telegram Cron 등록 스크립트를 추가했다.
+- 실제 Telegram Cron 생성·메시지 발송은 사용자 승인 전 실행하지 않았다.
+
+### 검증
+
+- `node tests/logfit2.test.js`: 6개 PASS.
+- `node tests/logfit2-bridge.test.js`: PASS.
+- `node tests/task2.test.js`: 8개 PASS.
+- `node tests/task3.test.js`: 전체 PASS.
+- 내장 JavaScript 문법 검사와 `git diff --check`: PASS.
+- 브라우저에서 `오늘 저녁에 요가할 거야` 입력 시 시각 확인 필요 상태 표시 확인.
+- 브라우저에서 `오늘 19시에 러닝할 거야` 입력 시 Open-Meteo 날씨 제안 표시 확인.
+- 동일 일정 승인 2회 시 localStorage 일정 1건 유지 확인.
+- `scripts/register-telegram-test.sh`는 승인값이 없을 때 종료 코드 2로 외부 등록을 차단함.
+
+### 미완료·승인 대기
+
+- `dev` Gateway는 중지 상태다.
+- `dev` 프로필 Cron 작업은 없다.
+- 다른 프로필과 Telegram 자격 증명 중복 경고가 있어 소유 프로필을 먼저 정해야 한다.
+- 실제 일회성 Telegram 알림 생성·수신 검증은 사용자의 명시적 승인 후 진행한다.
+
+### Telegram 승인 후 점검 결과
+
+- 사용자는 `dev` 프로필을 Telegram 테스트 소유자로 승인했다.
+- 안전한 키명 점검 결과 `dev/.env`에는 `TELEGRAM_BOT_TOKEN`과 `TELEGRAM_ALLOWED_USERS`가 없다.
+- Telegram 관련 설정은 다른 프로필에만 존재하며, 프로필 간 중복 경고가 남아 있다.
+- 토큰을 읽거나 복사하지 않고, `dev`로의 실제 Cron 등록·발송은 BLOCKED 상태로 유지했다.
+- 이후 `dev`를 standalone Gateway로 설치·실행하고, Telegram polling 연결을 확인했다.
+- 일회성 Cron `eded8764d7fb`를 `telegram:8728656188` 대상으로 등록했다.
+- Hermes 실행 상태는 `completed`였고, 사용자가 Telegram에서 테스트 메시지 수신을 확인했다.
+- 첫 실제 Telegram 전송 검증: PASS.
+
+## 2026-11-04 — 한강 5km 공복 유산소 날씨 알림
+
+### 작업 범위
+
+- 한강 여의도 인근 좌표를 기준으로 Open-Meteo 시간별 예보를 조회하는 no-agent 스크립트를 추가했다.
+- 기본 조건: 기온 5~25℃, 강수확률 30% 이하, 강수·눈 없음, 풍속 25km/h 이하.
+- 조건을 만족하면 “한강 5km 공복 유산소” 제안 메시지를 출력하고, 조건을 만족하지 않으면 빈 출력을 내 Telegram 전달을 생략한다.
+- 공복 운동을 의무화하거나 건강 상태를 진단하지 않고, 컨디션과 수분 섭취를 확인하도록 안내한다.
+- `dev` 프로필 시간대를 `Asia/Seoul`로 설정했다.
+- 반복 Cron `360294886eb8`을 매일 05:30에 `telegram` 전달 대상으로 등록했다.
+
+### 검증
+
+- `node tests/logfit-weather-alert.test.js`: PASS.
+- 실제 Open-Meteo dry-run: 한강 위치·기온·강수확률·풍속을 포함한 알림 문구 생성 확인.
+- `hermes -p dev cron list`: 05:30 KST, no-agent, `logfit-weather-alert.sh`, Telegram 대상 확인.
+- `hermes -p dev cron status`: Gateway 실행·다음 실행 시각 확인.
+- `hermes -p dev cron doctor`: 문제 없음.
+- 첫 반복 알림의 실제 Telegram 수신은 다음 05:30 실행 후 별도 확인한다.
+
+## 2026-11-04 — Telegram 운동 완료 메시지 LogFit 저장
+
+### 작업 범위
+
+- Hermes `agent:start` Gateway hook으로 Telegram 사용자 메시지를 수신한다.
+- `5km 공복 유산소 완료, 평균 1km 6분 40초` 형식을 파싱한다.
+- 거리, 평균 페이스(초/km), 총 운동 시간, 완료 상태를 LogFit 브리지에 저장한다.
+- 동일 루틴·동일 완료 메시지는 다시 받아도 기록을 중복 생성하지 않는다.
+- 브리지 `/api/state`를 통해 LogFit 홈 화면이 외부 완료 기록을 localStorage와 병합한다.
+- `dev` Gateway에 `logfit-completion` hook을 설치하고 재시작했으며, 로그에서 hook 로드를 확인했다.
+
+### 검증
+
+- `node tests/logfit-completion.test.js`: PASS.
+- 내부 hook 실행: 완료 기록 저장 및 중복 저장 방지 확인.
+- Gateway 로그: `Loaded hook 'logfit-completion' for events: ['agent:start']` 확인.
+- 브리지 `/health`: PASS.
+- 기존 날씨·LogFit 2.0·Task 2·Task 3 회귀 테스트: 전체 PASS.
+- 실제 Telegram 문장 수신 후 사용자 확인은 다음 단계로 남아 있다.
+
+## 2026-11-04 — 주 3회 유산소 조깅 목표 알림
+
+### 작업 범위
+
+- 최근 7일 동안 완료된 러닝·조깅·유산소 기록을 집계한다.
+- 완료 횟수가 3회 이상이면 Telegram 메시지를 보내지 않는다.
+- 3회 미만이면 부족한 횟수와 집계 기간을 포함한 push를 보낸다.
+- 매주 월요일 05:30 KST에 no-agent Cron으로 실행한다.
+- 날씨 알림과 주간 목표 알림을 별도 Cron으로 분리했다.
+
+### 등록·검증
+
+- 주간 목표 Cron Job: `6acad8d7d0e4`
+- 스케줄: `30 5 * * 1`
+- 전달: Telegram
+- `hermes -p dev cron doctor`: 두 작업 모두 문제 없음.
+- 주간 목표 테스트: PASS.
+- 목표 3회인 경우 무응답, 2회인 경우 “1회 더” push 조건을 테스트했다.
+
+## 2026-11-04 — 무응답 후속 알림·흐린 날 실내 제안
+
+### 작업 범위
+
+- 05:30 날씨 알림 후 Telegram 응답이 없으면 05:40과 05:50에 각각 한 번씩 후속 알림을 보낸다.
+- Telegram 사용자가 어떤 메시지라도 보내면 해당 날짜의 후속 알림을 중단한다.
+- 후속 알림이 이미 발송된 경우 같은 번호를 중복 발송하지 않는다.
+- 구름량 70% 이상이면 야외 러닝 대신 실내 근력운동·요가를 제안한다.
+- 비·눈·강풍·기온 기준 미달이면 기존처럼 야외 러닝 알림을 생략한다.
+- 05:30 날씨 알림 발송 이벤트와 Telegram 수신 이벤트를 로컬 브리지에 저장한다.
+
+### 등록·검증
+
+- 05:40 Cron Job: `21041d547ff6`
+- 05:50 Cron Job: `576c5b7841ad`
+- `hermes -p dev cron list`: 두 후속 작업 active 확인.
+- `hermes -p dev cron doctor`: 4개 작업 모두 문제 없음.
+- 무응답 후속 알림 테스트: PASS.
+- 흐린 날 실내 제안 테스트: PASS.
+- Gateway hook 재로드: PASS.
+
+## 2026-11-04 — Google Calendar 기반 운동 가능 시간
+
+### 작업 범위
+
+- Google Calendar의 일정에서 바쁜 시간과 일정 전후 15분 여유를 제외한다.
+- 30분 운동 후보 시간을 15분 간격으로 계산한다.
+- 캘린더 연결이 없거나 OAuth가 만료되어도 05:30~21:30 기본 시간 후보를 제공한다.
+- 이벤트 제목·참석자 등 상세 정보는 LogFit에 저장하지 않는다.
+- 홈 화면에 “운동 가능한 시간” 카드와 연결 상태를 표시한다.
+- Calendar 쓰기 기능은 추가하지 않고 읽기 전용으로 제한했다.
+
+### 구현·검증
+
+- `scripts/logfit-calendar.js`: 일정 정규화·바쁜 구간 제외·fallback 계산.
+- `logfit-bridge`의 `/api/calendar/windows` endpoint 추가.
+- 현재 API 응답: `connected: false`, `error: calendar_unavailable`, fallback 후보 반환.
+- `gws auth status`: OAuth 토큰이 expired or revoked 상태임을 확인.
+- Google Calendar 일정이 연결되면 같은 endpoint가 실제 바쁜 시간을 제외하도록 준비됨.
+- 캘린더 후보 시간 테스트: PASS.
+
+### 사용자 작업 필요
+
+- 실제 Google Calendar 사용을 위해 `gws auth login` 재인증이 필요하다.
+- 재인증 전에도 LogFit과 날씨·Telegram 기능은 기존 fallback으로 계속 작동한다.
+- 이후 `gws auth login` 재인증 완료 후 `token_valid: true`를 확인했다.
+- `gws calendar +agenda --today --timezone Asia/Seoul` 조회 성공: 오늘 일정 0건.
+- `/api/calendar/windows` 응답이 `connected: true`, Google Calendar, 0 events, 기본 운동 후보 시간을 반환했다.
+
+## 2026-11-04 — 1차 상세 기획 PPT 저장
+
+- 산출물: `docs/LogFit_2.0_1차기획안.pptx`
+- 구성: 16장
+- 범위: 제품 방향, 문제, Agent 원칙, 현재 구현, 사용자 흐름, 날씨 정책, Telegram, 아키텍처, 데이터 모델, Google Calendar, 평가 지표, 범위, 위험 경계, 발표 데모, 2차 검토 결정사항.
+- `python-pptx`로 생성 후 슬라이드 수와 주요 텍스트 구조를 재검증했다.
+- Git commit·push는 실행하지 않았다.

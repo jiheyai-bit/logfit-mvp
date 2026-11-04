@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { getCalendarWindows } = require('./logfit-calendar');
+
+const runtimeDir = process.env.LOGFIT_RUNTIME_DIR || path.join(process.cwd(), '.logfit-runtime');
+const statePath = path.join(runtimeDir, 'state.json');
+
+function readState() {
+  try {
+    const value = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    return value && typeof value === 'object' ? value : { schedules: [], events: [], records: [] };
+  } catch (_) {
+    return { schedules: [], events: [], records: [] };
+  }
+}
+
+function writeState(state) {
+  fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
+  return state;
+}
+
+function upsertSchedule(schedule) {
+  if (!schedule || !schedule.schedule_id) throw new Error('schedule_id is required');
+  const state = readState();
+  const normalized = {
+    schedule_id: String(schedule.schedule_id),
+    activity_type: schedule.activity_type || 'exercise',
+    planned_start_at: schedule.planned_start_at || null,
+    reminder_at: schedule.reminder_at || null,
+    expected_duration_min: schedule.expected_duration_min ?? null,
+    status: schedule.status || 'draft',
+    timezone: schedule.timezone || 'Asia/Seoul',
+    cron_job_id: schedule.cron_job_id || null,
+    notification_channel: schedule.notification_channel || 'telegram',
+    notification_status: schedule.notification_status || 'pending',
+    linked_record_id: schedule.linked_record_id || null,
+    updated_at: new Date().toISOString()
+  };
+  const index = state.schedules.findIndex((item) => item.schedule_id === normalized.schedule_id);
+  if (index >= 0) state.schedules[index] = { ...state.schedules[index], ...normalized };
+  else state.schedules.push(normalized);
+  return writeState(state).schedules.find((item) => item.schedule_id === normalized.schedule_id);
+}
+
+function appendEvent(event) {
+  if (!event || !event.event_type || !event.schedule_id) throw new Error('event_type and schedule_id are required');
+  const state = readState();
+  const item = { event_id: event.event_id || `event-${Date.now().toString(36)}`, schedule_id: String(event.schedule_id), event_type: event.event_type, channel: event.channel || null, occurred_at: event.occurred_at || new Date().toISOString(), metadata: event.metadata || {} };
+  state.events.push(item);
+  writeState(state);
+  return item;
+}
+
+function upsertCompletion(record) {
+  if (!record || !record.raw_text || !record.record_date) throw new Error('raw_text and record_date are required');
+  const state = readState();
+  if (!Array.isArray(state.records)) state.records = [];
+  const identity = record.record_id || record.schedule_id || `${record.record_date}:${record.activity_name}:${record.raw_text}`;
+  const existing = state.records.find((item) => item.record_id === identity || (item.raw_text === record.raw_text && item.record_date === record.record_date));
+  if (existing) return { created: false, record: existing };
+  const normalized = {
+    record_id: identity,
+    id: identity,
+    linked_schedule_id: record.schedule_id || null,
+    type: 'exercise',
+    activity_name: record.activity_name || '러닝',
+    exercise_type: record.activity_name || '러닝',
+    item: record.activity_name || '러닝',
+    raw_text: record.raw_text,
+    record_date: record.record_date,
+    distance_km: Number(record.distance_km),
+    pace_sec_per_km: Number(record.pace_sec_per_km),
+    duration_min: Number(record.duration_min),
+    completion: 'completed',
+    source: 'telegram_completion',
+    created_at: record.created_at || new Date().toISOString()
+  };
+  state.records.push(normalized);
+  writeState(state);
+  return { created: true, record: normalized };
+}
+
+function json(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}
+
+function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
+  const server = http.createServer((req, res) => {
+    res.setHeader('access-control-allow-origin', '*');
+    const requestUrl = new URL(req.url, 'http://127.0.0.1');
+    if (req.method === 'GET' && requestUrl.pathname === '/health') return json(res, 200, { ok: true, runtime_dir: runtimeDir });
+    if (req.method === 'GET' && requestUrl.pathname === '/api/state') return json(res, 200, readState());
+    if (req.method === 'GET' && requestUrl.pathname === '/api/calendar/windows') {
+      const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+      return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
+    }
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const value = JSON.parse(body || '{}');
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : upsertCompletion(value);
+        json(res, 200, result);
+      } catch (error) { json(res, 400, { error: error.message }); }
+    });
+  });
+  server.listen(port, '127.0.0.1', () => console.log(`LogFit bridge listening on http://127.0.0.1:${port}`));
+  return server;
+}
+
+if (require.main === module) startServer();
+
+module.exports = { readState, writeState, upsertSchedule, appendEvent, upsertCompletion, startServer, statePath };
