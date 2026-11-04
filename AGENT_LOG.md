@@ -287,3 +287,23 @@
 - 범위: 제품 방향, 문제, Agent 원칙, 현재 구현, 사용자 흐름, 날씨 정책, Telegram, 아키텍처, 데이터 모델, Google Calendar, 평가 지표, 범위, 위험 경계, 발표 데모, 2차 검토 결정사항.
 - `python-pptx`로 생성 후 슬라이드 수와 주요 텍스트 구조를 재검증했다.
 - Git commit·push는 실행하지 않았다.
+
+## 2026-11-05 — Phase 1-1 입력 채널 통합
+
+### 작업 범위
+
+- 입력 판별을 `record / schedule / request / other`로 분리했다.
+- 사용자의 미래 계획(`내일 러닝할 거야`, `오늘 저녁에 요가할 예정이야`)은 `schedule`로 분류해 기존 시간 확인 흐름으로 보낸다.
+- 계획 생성 요청은 `request`로 분류해 멀티스텝 계획 체인 대기 상태로 보낸다.
+- Telegram 라우터와 웹 입력이 같은 LogFit 자연어 파서를 재사용하도록 연결했다.
+- 기록 문장은 저장하지 않고 확인 대기 메시지를 생성한다.
+- Telegram 판별 결과와 근거를 `decision_log` 이벤트로 저장한다.
+- Telegram·웹 기록 표시 앞에 종목별 이모지를 추가했다.
+
+### 검증
+
+- `node tests/logfit-intent.test.js`: PASS.
+- `node tests/logfit-telegram-router.test.js`: PASS.
+- 기존 Task 2·Task 3·LogFit 2.0·브리지·Calendar·Telegram·날씨 회귀 테스트: 전체 PASS.
+- `index.html` 내장 JavaScript 문법 검사: PASS.
+- `git diff --check`: PASS.

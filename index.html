@@ -386,6 +386,37 @@
     var logFitDraftRecords = [];
     var logFitPlanDraft = null;
 
+    function logFitActivityEmoji(record) {
+      if (record.type === 'meal') return '🍚';
+      if (record.type === 'rest') return '😴';
+      var value = String(record.exercise_type || record.activity_name || '');
+      if (/러닝|조깅|달리|유산소/.test(value)) return '🏃‍♀️';
+      if (/요가/.test(value)) return '🧘‍♀️';
+      return '💪';
+    }
+
+    function classifyLogFitInput(text) {
+      var source = String(text || '').trim();
+      var record = /(먹었어|먹었다|먹었어요|마셨어|마셨다|했어|했다|했어요|했(?:고|으며|지만)|완료|진행|기록했|남겼|쉬었어|쉬었다|기록해)/.test(source);
+      var schedule = /(?:할\s*거야|할\s*예정|할\s*계획|운동하러\s*갈|뛸\s*거야)/.test(source) && !/(계획\s*(세워|짜)|추천|정해|알려|잡아)/.test(source);
+      var request = /(계획\s*(세워|짜)|추천해|추천\s*해|정해\s*줘|알려\s*줘|운동\s*시간|일정\s*(잡아|짜)|리마인드|알림\s*(보내|설정))/.test(source);
+      var kinds = [];
+      if (record) kinds.push('record');
+      if (schedule) kinds.push('schedule');
+      if (request) kinds.push('request');
+      if (kinds.length > 1) return { kind: 'mixed', kinds: kinds, reason: 'multiple_intents' };
+      if (record) return { kind: 'record', reason: 'completion_language' };
+      if (schedule) return { kind: 'schedule', reason: 'future_personal_plan' };
+      if (request) return { kind: 'request', reason: 'planning_request' };
+      return { kind: 'other', reason: 'no_supported_intent' };
+    }
+
+    function logFitDisplayName(record) {
+      var name = record.type === 'meal' ? ((record.meal_period ? record.meal_period + ' ' : '') + (record.item || '식사')) : record.type === 'exercise' ? (record.exercise_type || '근력운동') : '휴식';
+      if (/하체/.test(String(record.raw_text || '')) && /근력/.test(String(record.raw_text || ''))) name = '하체 근력운동';
+      return logFitActivityEmoji(record) + ' ' + name;
+    }
+
     function logFitEscapeHtml(value) {
       return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (character) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]; });
     }
@@ -443,7 +474,8 @@
       if (container) {
         container.innerHTML = review.length ? review.map(function (record, index) {
           var detail = record.type === 'meal' ? record.item : (record.type === 'exercise' ? record.exercise_type : record.item || '휴식');
-          return '<article class="review-card" data-review-index="' + index + '"><strong>' + logFitEscapeHtml(record.type === 'meal' ? '식사' : record.type === 'exercise' ? '운동' : '휴식') + '</strong>' +
+          var displayName = logFitDisplayName(record);
+          return '<article class="review-card" data-review-index="' + index + '"><strong>' + logFitEscapeHtml(displayName) + '</strong>' +
             '<label>날짜<input data-field="record_date" value="' + logFitEscapeHtml(record.record_date || '') + '" placeholder="확인 필요"></label>' +
             '<label>내용<input data-field="detail" value="' + logFitEscapeHtml(detail) + '"></label>' +
             (record.type === 'exercise' ? '<label>운동 시간(분)<input data-field="duration_min" type="number" min="0" value="' + (record.duration_min === null ? '' : record.duration_min) + '" placeholder="시간 미입력"></label>' : '') +
@@ -511,7 +543,7 @@
       var minutesNode = document.getElementById('logfit-exercise-minutes'); if (minutesNode) minutesNode.textContent = todaySummary.exerciseMinutes + '분';
       var statusNode = document.getElementById('logfit-status'); if (statusNode) statusNode.textContent = todaySummary.status;
       var feedbackNode = document.getElementById('logfit-feedback'); if (feedbackNode) feedbackNode.textContent = feedback + (todaySummary.missingExerciseTimeCount ? ' · 시간 미입력 ' + todaySummary.missingExerciseTimeCount + '건' : '');
-      var recordNode = document.getElementById('logfit-records'); if (recordNode) recordNode.innerHTML = model.records.length ? '<div class="records-list">' + model.records.map(function (record) { var title = record.type === 'meal' ? (record.meal_period ? record.meal_period + ' · ' : '') + record.item : record.type === 'exercise' ? (record.exercise_type || '운동') + (record.duration_min === null ? ' · 시간 미입력' : ' · ' + record.duration_min + '분') : '휴식'; return '<div class="record-card"><strong>' + logFitEscapeHtml(title) + '</strong><span class="record-meta">' + logFitEscapeHtml(record.raw_text) + (record.completion === 'uncertain' ? ' · 확인 필요' : '') + '</span></div>'; }).join('') + '</div>' : '<p class="muted">아직 저장된 기록이 없습니다.</p>';
+      var recordNode = document.getElementById('logfit-records'); if (recordNode) recordNode.innerHTML = model.records.length ? '<div class="records-list">' + model.records.map(function (record) { var title = logFitDisplayName(record) + (record.duration_min === null && record.type === 'exercise' ? ' · 시간 미입력' : ''); return '<div class="record-card"><strong>' + logFitEscapeHtml(title) + '</strong><span class="record-meta">' + logFitEscapeHtml(record.raw_text) + (record.completion === 'uncertain' ? ' · 확인 필요' : '') + '</span></div>'; }).join('') + '</div>' : '<p class="muted">아직 저장된 기록이 없습니다.</p>';
       var weekNode = document.getElementById('logfit-week'); if (weekNode) weekNode.innerHTML = week.days.map(function (day) { return '<div class="day-card"><strong>' + logFitEscapeHtml(day.date.slice(5)) + '</strong><span class="day-status">' + logFitEscapeHtml(day.status) + '</span><div>' + day.exerciseMinutes + '분 · 식사 ' + day.mealCount + '</div></div>'; }).join('');
       return model;
     }
@@ -525,7 +557,7 @@
       var input = document.getElementById('logfit-input');
       var show = function (logfit) { document.getElementById('logfit-view').classList.toggle('hidden', !logfit); document.getElementById('platen-view').classList.toggle('hidden', logfit); document.getElementById('logfit-view-btn').setAttribute('aria-pressed', String(logfit)); document.getElementById('platen-view-btn').setAttribute('aria-pressed', String(!logfit)); };
       document.getElementById('logfit-view-btn').addEventListener('click', function () { show(true); }); document.getElementById('platen-view-btn').addEventListener('click', function () { show(false); });
-      document.getElementById('logfit-save-btn').addEventListener('click', function () { var plan = parseLogFitPlanIntent(input.value); if (plan.intent === 'planned') { renderPlanReview(plan); return; } renderReviewRecords(parseLogFitSentence(input.value).records); });
+      document.getElementById('logfit-save-btn').addEventListener('click', function () { var classification = classifyLogFitInput(input.value); if (classification.kind === 'schedule') { var plan = parseLogFitPlanIntent(input.value); renderPlanReview(plan); return; } if (classification.kind === 'request') { var requestPlan = parseLogFitPlanIntent(input.value); requestPlan.intent = 'request'; requestPlan.status = 'awaiting_plan_chain'; renderPlanReview(requestPlan); return; } renderReviewRecords(parseLogFitSentence(input.value).records); });
       document.getElementById('logfit-plan-time').addEventListener('change', function (event) { if (!logFitPlanDraft) return; var value = event.target.value; if (!value) return; logFitPlanDraft.planned_start_at = value + ':00+09:00'; logFitPlanDraft.status = 'awaiting_user_approval'; renderPlanReview(logFitPlanDraft); });
       document.getElementById('logfit-plan-approve-btn').addEventListener('click', function () { if (!logFitPlanDraft || !logFitPlanDraft.planned_start_at) return; var schedule = createScheduleDraft(logFitPlanDraft, { reminder_minutes_before: 30, timezone: LOGFIT_TIME_ZONE }); schedule.status = 'scheduled'; schedule.weather_suggestion = logFitPlanDraft.weather_suggestion || null; saveLogFitSchedule(schedule); var weatherMessage = document.getElementById('logfit-weather-message'); if (weatherMessage) weatherMessage.textContent = '일정이 승인되었습니다. Telegram 알림은 연결 확인 후 별도 등록합니다.'; var approveButton = document.getElementById('logfit-plan-approve-btn'); if (approveButton) { approveButton.disabled = true; approveButton.textContent = '일정 승인됨'; } var savedNotice = document.getElementById('logfit-plan-notice'); if (savedNotice) { savedNotice.textContent = '일정은 저장되었고 아직 Telegram Cron은 생성하지 않았습니다.'; savedNotice.classList.remove('hidden'); } });
       document.getElementById('logfit-plan-cancel-btn').addEventListener('click', function () { logFitPlanDraft = null; document.getElementById('logfit-plan-review').classList.add('hidden'); });
