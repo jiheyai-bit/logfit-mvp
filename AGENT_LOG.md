@@ -426,3 +426,25 @@
 - `/health`: `ok: true`.
 - `/api/calendar/windows`: `connected: true`, `source: Google Calendar`, `events_considered: 2`.
 - 기존 fallback은 API 오류 시 계속 유지된다.
+
+## 2026-11-05 — 참조 레이아웃 기반 대시보드 교체
+
+### 작업 범위
+
+- `docs/design/dashboard-reference.html`의 CSS 변수·클래스·DOM 구조를 `index.html`에 그대로 적용했다.
+- 기존 Daily Wellness Log 히어로, Calendar 별도 카드, 세로 1열 MVP 구조를 제거했다.
+- `data-logfit` 지점에 status·판단 로그·다음 제안·주간 계획·균형·제안 통계·메모리·신체 지표를 바인딩했다.
+- Telegram과 같은 `/api/responses` 응답 처리기를 대시보드 승인·대안·거절 버튼에 연결했다.
+- CSV 내보내기를 제안과 응답 카드 하단으로 이동했다.
+- 390px에서 가로 overflow가 없는 것을 확인했다.
+
+### 검증
+
+- 전체 테스트: PASS.
+- 1280px 브라우저 확인: PASS.
+- 390px 브라우저 확인: PASS.
+- 390px `clientWidth=375`, `scrollWidth=375`: PASS.
+- 증빙 스크린샷:
+  - `docs/evidence/2026-11-06/dashboard-1280.png`
+  - `docs/evidence/2026-11-06/dashboard-390.png`
+

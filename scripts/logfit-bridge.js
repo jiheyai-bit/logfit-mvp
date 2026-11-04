@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { getCalendarWindows } = require('./logfit-calendar');
+const { handleTelegramResponse } = require('./logfit-response');
 
 const runtimeDir = process.env.LOGFIT_RUNTIME_DIR || path.join(process.cwd(), '.logfit-runtime');
 const statePath = path.join(runtimeDir, 'state.json');
@@ -110,13 +111,14 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
       const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
       return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
     }
-    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/plans'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
     let body = '';
     req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
     req.on('end', () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true }) : upsertCompletion(value);
+        if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }
     });

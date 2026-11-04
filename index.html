@@ -1,63 +1,306 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LogFit</title>
-  <style>
-    :root { color-scheme: light; --ink:#17324d; --muted:#64748b; --line:#d9e3ec; --accent:#e8754e; --soft:#fff8f3; --ok:#19734a; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:#f5f8fb; color:var(--ink); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-    button, textarea, input { font:inherit; }
-    button { cursor:pointer; }
-    .app-shell { max-width:1120px; margin:auto; padding:24px; }
-    .topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:20px; }
-    .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:1.35rem; letter-spacing:-.03em; }
-    .brand-mark { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; color:white; background:linear-gradient(135deg,#f19a69,#e2574c); }
-    .view-switch { display:flex; gap:6px; padding:4px; border:1px solid var(--line); border-radius:999px; background:white; }
-    .view-switch button { border:0; border-radius:999px; padding:8px 14px; color:var(--muted); background:transparent; }
-    .view-switch button[aria-pressed="true"] { color:white; background:var(--ink); }
-    .hero, .panel { border:1px solid var(--line); border-radius:20px; background:white; box-shadow:0 8px 30px rgba(23,50,77,.05); }
-    .hero { padding:30px; margin-bottom:18px; background:linear-gradient(135deg,#fff8f2,#fff); }
-    .eyebrow { margin:0 0 8px; color:var(--accent); font-size:.78rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
-    h1, h2, h3, p { margin-top:0; } h1 { margin-bottom:8px; font-size:clamp(1.8rem,4vw,3rem); letter-spacing:-.06em; } h2 { font-size:1.1rem; }
-    .hero p:not(.eyebrow) { color:var(--muted); }
-    .log-entry { display:flex; gap:10px; align-items:flex-end; margin-top:24px; }
-    .log-entry textarea { min-height:106px; flex:1; resize:vertical; border:1px solid var(--line); border-radius:14px; padding:14px; color:var(--ink); }
-    .primary { border:0; border-radius:12px; padding:13px 18px; color:white; background:var(--accent); font-weight:800; }
-    .secondary { border:1px solid var(--line); border-radius:10px; padding:8px 12px; color:var(--ink); background:white; }
-    .dashboard-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:18px; }
-    .panel { padding:20px; } .metric { font-size:2rem; font-weight:800; } .muted { color:var(--muted); }
-    .status-pill { display:inline-flex; padding:6px 10px; border-radius:999px; color:var(--ok); background:#eaf7f0; font-weight:800; }
-    .records-list, .review-list, .week-list { display:grid; gap:10px; padding:0; list-style:none; }
-    .record-card, .review-card, .day-card { border:1px solid var(--line); border-radius:12px; padding:13px; background:#fbfdff; }
-    .record-card strong, .day-card strong { display:block; margin-bottom:4px; } .record-meta { color:var(--muted); font-size:.86rem; }
-    .review-card { display:grid; gap:8px; } .review-card label { display:grid; gap:4px; color:var(--muted); font-size:.82rem; }
-    .review-card input, .review-card select { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; color:var(--ink); background:white; }
-    .review-actions { display:flex; justify-content:space-between; gap:8px; align-items:center; } .review-actions button { font-size:.85rem; }
-    .week-list { grid-template-columns:repeat(7, minmax(100px,1fr)); overflow:auto; } .day-card { min-width:100px; } .day-status { font-size:.78rem; color:var(--muted); }
-    .hidden { display:none !important; } .notice { padding:12px; border-radius:10px; color:#8a4b14; background:#fff2df; }
-    .plan-review { margin-bottom:18px; } .plan-summary { display:grid; gap:8px; margin:14px 0; } .plan-summary strong { font-size:1.05rem; } .weather-card { padding:14px; border-radius:12px; background:#f5f8fb; border:1px solid var(--line); } .weather-card strong { display:block; margin-bottom:5px; } .plan-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; } .plan-actions button:disabled { opacity:.5; cursor:not-allowed; } .plan-time-input { border:1px solid var(--line); border-radius:8px; padding:8px; color:var(--ink); background:white; }
-    @media (max-width:720px) { .app-shell{padding:14px;} .topbar{align-items:flex-start; flex-direction:column;} .log-entry{display:block;} .log-entry .primary{width:100%; margin-top:8px;} .dashboard-grid{grid-template-columns:1fr;} .week-list{grid-template-columns:repeat(7,130px);} }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogFit 코치 활동 대시보드 — 참조 레이아웃</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+/* ===== 기본 ===== */
+:root{
+  --bg:#F3F4F6; --card:#FFFFFF; --ink:#111827; --muted:#6B7280; --line:#E5E7EB;
+  --blue:#2563EB; --blue-dark:#1E3A8A; --blue-soft:#EFF6FF;
+  --done-bg:#DCFCE7; --done-fg:#166534;
+  --miss-bg:#FEE2E2; --miss-fg:#991B1B;
+  --adj-bg:#FEF3C7;  --adj-fg:#92400E;
+  --wait-bg:#E5E7EB; --wait-fg:#374151;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer}
+.page{max-width:1200px;margin:0 auto;padding:40px 32px 56px;display:flex;flex-direction:column;gap:28px}
+.card{background:var(--card);border-radius:24px;padding:28px 32px;display:flex;flex-direction:column;gap:20px}
+.card h2{margin:0;font-size:22px;font-weight:800}
+.card .sub{margin:6px 0 0;font-size:14px;color:var(--muted)}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.date{font-size:12px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:stretch}
+.col-main{flex:2 1 560px;min-width:0}
+.col-side{flex:1 1 320px;min-width:0}
+.chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.chip.done{background:var(--done-bg);color:var(--done-fg)}
+.chip.miss{background:var(--miss-bg);color:var(--miss-fg)}
+.chip.adj{background:var(--adj-bg);color:var(--adj-fg)}
+.chip.wait{background:var(--wait-bg);color:var(--wait-fg)}
+.empty{font-size:14px;color:var(--muted);padding:12px 0}
+
+/* ===== 헤더 ===== */
+.header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:24px}
+.header .eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;color:#1D4ED8}
+.header h1{margin:10px 0;font-size:40px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+.header p{margin:0;font-size:16px;color:var(--muted)}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.user-chip{display:flex;align-items:center;gap:10px;background:#fff;border-radius:999px;padding:10px 18px 10px 12px;box-shadow:0 1px 2px rgba(17,24,39,.06);font-size:14px;font-weight:500}
+.user-chip .avatar{width:28px;height:28px;border-radius:999px;background:#DBEAFE;color:#1E40AF;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#374151}
+.status .dot{width:8px;height:8px;border-radius:999px;background:#16A34A}
+
+/* ===== 입력 바 ===== */
+.ask{display:flex;flex-direction:column;gap:12px;background:#111827;border-radius:20px;padding:18px 16px 16px 24px}
+.ask-line{display:flex;align-items:center;gap:14px}
+.ask label{font-size:13px;color:#9CA3AF;white-space:nowrap}
+.ask input{flex:1 1 200px;min-width:0;background:transparent;border:0;color:#fff;font-size:18px;font-weight:700;font-family:inherit;outline:none}
+.ask .mic{width:48px;height:48px;border-radius:999px;border:0;background:var(--blue);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.ask-result{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-left:2px;font-size:13px;color:#D1D5DB}
+.ask-result .chip{background:#1F2937;color:#93C5FD}
+.ask-result .sep{color:#4B5563}
+.ask-result .save{margin-left:auto;height:34px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#111827;font-weight:700;font-size:13px}
+
+/* ===== 판단 로그 ===== */
+.log-item{display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.log-time{width:56px;flex:0 0 56px;font-size:13px;font-weight:700;padding-top:2px}
+.log-body{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px}
+.log-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px;font-weight:700}
+.log-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;font-size:13px}
+.log-grid div{display:flex;gap:8px}
+.log-grid .k{color:#9CA3AF;flex:0 0 28px}
+.log-grid .v{color:#374151}
+.log-tools{font-size:12px;color:var(--muted)}
+
+/* ===== 다음 제안 ===== */
+.next{background:var(--blue-dark);color:#fff;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:18px}
+.next .eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#BFDBFE}
+.next h2{margin:8px 0 0;font-size:24px;font-weight:800;line-height:1.3}
+.next-lines{display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5;color:#DBEAFE}
+.next-lines div{display:flex;gap:10px}
+.next-lines .k{flex:0 0 36px;color:#93C5FD}
+.next-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.next-actions button{height:46px;border-radius:12px;font-weight:700;font-size:14px}
+.btn-primary{flex:1 1 100px;border:0;background:#fff;color:var(--blue-dark)}
+.btn-ghost{flex:1 1 80px;border:1px solid #93C5FD;background:transparent;color:#fff}
+.btn-ghost.small{flex:0 0 auto;padding:0 16px}
+
+/* ===== 주간 계획 vs 실제 ===== */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day{display:flex;flex-direction:column;gap:8px}
+.day .name{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
+.day .plan,.day .act{border-radius:12px;padding:10px 6px;font-size:12px;font-weight:700;text-align:center;display:flex;align-items:center;justify-content:center}
+.day .plan{background:#F3F4F6;color:#374151;min-height:40px}
+.day .plan.future{background:var(--blue-soft)}
+.day .act{flex-direction:column;gap:4px;min-height:64px}
+.day .act.done{background:var(--done-bg);color:var(--done-fg)}
+.day .act.miss{background:var(--miss-bg);color:var(--miss-fg)}
+.day .act.adj{background:var(--adj-bg);color:var(--adj-fg)}
+.day .act.wait{background:var(--wait-bg);color:var(--wait-fg)}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:middle}
+.balance{display:flex;flex-direction:column;gap:10px;padding-top:8px;border-top:1px solid var(--line)}
+.balance .t{font-size:13px;font-weight:700;color:#374151}
+.bar{display:flex;align-items:center;gap:12px;font-size:13px}
+.bar .n{flex:0 0 48px;font-weight:700}
+.bar .track{flex:1 1 0;height:10px;border-radius:999px;background:#F3F4F6;overflow:hidden}
+.bar .fill{height:100%;border-radius:999px}
+.bar .l{flex:0 0 64px;color:var(--muted);text-align:right}
+
+/* ===== 제안과 응답 ===== */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:#F3F4F6;border-radius:14px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-size:26px;font-weight:800}
+.tile.accent{background:var(--blue-soft)}
+.tile.accent .k,.tile.accent .v{color:#1E40AF}
+.reply{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #F3F4F6;font-size:13px}
+.reply .t{font-weight:700}
+.reply .w{color:var(--muted);font-size:12px}
+
+/* ===== 학습된 선호 / 나의 변화 ===== */
+.mem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mem .m{border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.mem .m .r{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.mem .m .r span{font-size:11px;color:var(--muted);font-weight:400;white-space:nowrap}
+.mem .m .f{font-size:13px;color:var(--muted)}
+.stat{display:flex;justify-content:space-between;align-items:baseline;background:#F3F4F6;border-radius:14px;padding:14px 16px}
+.stat .k{font-size:13px;color:var(--muted)}
+.stat .v{font-size:22px;font-weight:800}
+.stat .v small{font-size:13px;font-weight:500;color:var(--muted)}
+.note{margin:0;font-size:12px;color:#9CA3AF}
+
+@media (max-width:768px){
+  .page{padding:24px 16px 40px}
+  .header h1{font-size:30px}
+  .log-grid,.mem,.tiles{grid-template-columns:1fr}
+  .week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .day .plan,.day .act{font-size:10px}
+}
+</style>
 </head>
 <body>
-  <main class="app-shell">
-    <header class="topbar"><div class="brand"><span class="brand-mark">L</span><span>LogFit</span></div><nav class="view-switch" aria-label="화면 전환"><button id="logfit-view-btn" aria-pressed="true">LogFit 대시보드</button><button id="platen-view-btn" aria-pressed="false">Platen</button></nav></header>
-    <section id="logfit-view">
-      <div class="hero"><p class="eyebrow">Daily wellness log</p><h1>관찰하고, 다음 행동을 제안해요</h1><p>한 문장으로 기록하거나 요청하면 LogFit 코치가 판단 근거와 다음 선택지를 보여줘요.</p><div class="log-entry"><textarea id="logfit-input" aria-label="오늘의 기록 또는 요청" placeholder="한 문장으로 기록하거나 요청해 보세요."></textarea><button id="logfit-save-btn" class="primary">확인</button></div></div>
-      <section id="logfit-plan-review" class="panel plan-review hidden" aria-live="polite"><h2>운동 계획 확인</h2><p class="muted">완료한 운동이 아니라 앞으로 할 운동으로 이해했어요. 저장 전에 확인해 주세요.</p><div id="logfit-plan-summary" class="plan-summary"></div><div class="weather-card"><strong id="logfit-weather-title">날씨 제안 대기</strong><p id="logfit-weather-message" class="muted">운동 시간을 정하면 날씨를 확인해 제안할게요.</p><small id="logfit-weather-meta" class="muted"></small></div><div class="plan-actions"><label class="muted">시작 시간 <input id="logfit-plan-time" class="plan-time-input" type="datetime-local"></label><button id="logfit-plan-approve-btn" class="primary" disabled>일정 승인</button><button id="logfit-plan-cancel-btn" class="secondary">취소</button></div><p id="logfit-plan-notice" class="notice hidden" role="alert"></p></section>
-      <section id="logfit-review" class="panel hidden" aria-live="polite"><h2>기록 확인</h2><div id="logfit-review-list" class="review-list"></div><p id="logfit-review-notice" class="notice hidden" role="alert"></p><button id="logfit-confirm-btn" class="primary">확인한 기록 저장</button></section>
-      <section id="logfit-calendar-panel" class="panel hidden" aria-live="polite"><h2>운동 가능한 시간</h2><p id="logfit-calendar-status" class="muted">Google Calendar를 확인하고 있어요.</p><div id="logfit-calendar-windows" class="records-list"></div></section>
-      <section id="logfit-next-suggestion" class="panel hidden" aria-live="polite"><h2>다음 제안</h2><p id="logfit-suggestion-reason" class="muted"></p><div id="logfit-suggestion-options" class="records-list"></div><div class="plan-actions"><button id="logfit-suggestion-approve" class="primary">승인</button><button id="logfit-suggestion-alternative" class="secondary">대안</button><button id="logfit-suggestion-reject" class="secondary">거절</button></div></section>
-      <section id="logfit-decision-log" class="panel"><h2>오늘의 판단 로그</h2><div id="logfit-decision-log-list"><p class="muted">아직 오늘의 판단 로그가 없습니다.</p></div></section>
-      <section id="logfit-coaching-metrics" class="panel"><h2>오늘의 코칭</h2><p class="muted">제안 N건 · 수용 · 거절 · 무응답 · 수용률 %</p><div id="logfit-coaching-metrics-values" class="metrics"><div class="metric"><label>제안</label><b>0건</b></div><div class="metric"><label>수용률</label><b>0%</b></div></div></section>
-      <section id="logfit-health-summary" class="panel"><h2>나의 건강 요약 · 최근 4주</h2><p class="muted">체중·체지방·근육량 카드는 다음 단계에서 연결합니다.</p></section>
-      <section class="panel"><div class="topbar"><div><h2>최근 7일 리포트</h2><p class="muted">기록한 날짜 기준으로 집계합니다.</p></div><button id="logfit-export-btn" class="secondary">CSV 내보내기 (검증용)</button></div><div id="logfit-week" class="week-list"></div></section>
+<div class="page">
+
+  <!-- 헤더 -->
+  <header class="header">
+    <div>
+      <div class="eyebrow">LOGFIT 2.0 · 코치 에이전트</div>
+      <h1>오늘 코치가 먼저<br>움직였어요</h1>
+      <p>기록은 Telegram에서, 여기서는 코치가 무엇을 판단했는지 봅니다.</p>
+    </div>
+    <div class="header-right">
+      <div class="user-chip"><span class="avatar">지</span>지혜님</div>
+      <div class="status"><span class="dot"></span><span data-logfit="status">Hermes 연결됨 · 크론 4개 활성 · 마지막 판단 05:30</span></div>
+    </div>
+  </header>
+
+  <!-- 입력 바: 기록/요청 통합. data-logfit="ask-result"는 판별 결과가 있을 때만 표시 -->
+  <form class="ask">
+    <div class="ask-line">
+      <label for="ask">한 문장으로 기록하거나 요청</label>
+      <input id="ask" type="text" placeholder="오늘 점심 김치찌개, 저녁 요가 40분 했어">
+      <button type="submit" class="mic" aria-label="음성으로 입력">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      </button>
+    </div>
+    <div class="ask-result" data-logfit="ask-result">
+      <span class="chip">코치 판별: 기록 2건</span>
+      <span>🍚 식사 · 점심 김치찌개</span><span class="sep">|</span>
+      <span>🧘‍♀️ 운동 · 요가 40분 · 저녁</span>
+      <button type="button" class="save">확인하고 저장</button>
+    </div>
+  </form>
+
+  <!-- 1열 -->
+  <div class="row">
+    <section class="card col-main">
+      <div class="card-head">
+        <div><h2>오늘의 판단 로그</h2><p class="sub">입력 → 결정 → 근거. 코치가 왜 그렇게 했는지 남깁니다.</p></div>
+        <span class="date" data-logfit="today">11월 5일 (수)</span>
+      </div>
+      <div data-logfit="decision-log">
+        <!-- decision_log 1건 = .log-item. status: executed→chip.done "실행됨", proposed→chip.adj "제안 중", waiting→chip.wait "대기" -->
+        <div class="log-item">
+          <div class="log-time">05:30</div>
+          <div class="log-body">
+            <div class="log-title">🏃‍♀️ 한강 5km 러닝 제안 발송 <span class="chip done">실행됨</span></div>
+            <div class="log-grid">
+              <div><span class="k">입력</span><span class="v">기온 7.5℃ · 강수 0% · 바람 6.9km/h · 캘린더 0건</span></div>
+              <div><span class="k">근거</span><span class="v">야외 조건 충족, 이번 주 유산소 1/3회</span></div>
+            </div>
+            <div class="log-tools">도구: Open-Meteo → Calendar → Telegram</div>
+          </div>
+        </div>
+        <div class="log-item">
+          <div class="log-time">21:00</div>
+          <div class="log-body">
+            <div class="log-title">🏃‍♀️ 내일 계획 생성 → 승인 대기 <span class="chip adj">제안 중</span></div>
+            <div class="log-grid">
+              <div><span class="k">입력</span><span class="v">최근 7일 기록 · 내일 예보 · 캘린더</span></div>
+              <div><span class="k">근거</span><span class="v">어제 💪 하체 근력 → 48시간 근력 제외, 러닝 1회로 최소</span></div>
+            </div>
+            <div class="log-tools">도구: records → Open-Meteo → Calendar → Telegram</div>
+          </div>
+        </div>
+      </div>
     </section>
-    <section id="platen-view" class="panel hidden"><h1>Platen</h1><p>기존 Platen 화면 자리입니다. LogFit 대시보드와 독립적으로 전환됩니다.</p></section>
-  </main>
-  <script>
+
+    <aside class="next col-side" data-logfit="next-suggestion">
+      <!-- 대기 중 suggestion이 없으면: <div class="empty" style="color:#BFDBFE">오늘은 대기 중인 제안이 없어요</div> -->
+      <div>
+        <div class="eyebrow">다음 제안 · 승인 대기</div>
+        <h2>🏃‍♀️ 내일 06:00<br>한강 5km 러닝</h2>
+      </div>
+      <div class="next-lines">
+        <div><span class="k">근거</span><span>어제 💪 하체 근력 → 48시간 내 근력 제외. 이번 주 러닝 1회로 가장 적음.</span></div>
+        <div><span class="k">날씨</span><span>06:00 기온 6℃ · 강수 0% · 바람 8km/h</span></div>
+        <div><span class="k">일정</span><span>09:00 전까지 캘린더 비어 있음</span></div>
+        <div><span class="k">대안</span><span>🧘‍♀️ 19:30 요가 40분 (실내)</span></div>
+      </div>
+      <div class="next-actions">
+        <button type="button" class="btn-primary">승인하고 알림 등록</button>
+        <button type="button" class="btn-ghost">대안으로</button>
+        <button type="button" class="btn-ghost small">거절</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 2열 -->
+  <div class="row">
+    <section class="card col-main">
+      <div class="card-head">
+        <div><h2>이번 주 계획 vs 실제</h2><p class="sub" data-logfit="week-sub">코치가 세운 계획과 실제 수행. 미수행 1 · 재조정 1.</p></div>
+        <span class="date" data-logfit="week-range">11/3 (월) – 11/9 (일)</span>
+      </div>
+      <div class="week" data-logfit="week">
+        <!-- 요일 1개 = .day. 위 칸 .plan (미래면 .future), 아래 칸 .act + 상태 클래스 + 얼굴 SVG -->
+        <div class="day"><div class="name">월</div><div class="plan">🧘‍♀️ 요가 40분</div>
+          <div class="act miss"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="미수행"><circle cx="12" cy="12" r="9"/><path d="M7.5 8.5l3 3m0-3l-3 3"/><path d="M13.5 8.5l3 3m0-3l-3 3"/><path d="M8.5 16.5c.9-1.3 2.1-2 3.5-2s2.6.7 3.5 2"/></svg><span>미수행</span></div></div>
+        <div class="day"><div class="name">화</div><div class="plan">💪 하체 근력</div>
+          <div class="act done"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="완료"><circle cx="12" cy="12" r="9"/><path d="M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg><span>하체 60분</span></div></div>
+        <div class="day"><div class="name">수</div><div class="plan">🧘‍♀️ 요가 40분</div>
+          <div class="act adj"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="재조정"><circle cx="12" cy="12" r="9"/><path d="M8 15c1-1 2-1 3 0s2 1 3 0 2-1 3 0"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg><span>러닝 5km</span></div></div>
+        <div class="day"><div class="name">목</div><div class="plan future">🏃‍♀️ 러닝 5km</div>
+          <div class="act wait"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" role="img" aria-label="예정"><circle cx="12" cy="12" r="9"/><path d="M9 15h6" stroke-dasharray="0"/></svg><span>제안 중</span></div></div>
+        <div class="day"><div class="name">금</div><div class="plan future">💪 상체 근력</div>
+          <div class="act wait"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" role="img" aria-label="예정"><circle cx="12" cy="12" r="9"/><path d="M9 15h6" stroke-dasharray="0"/></svg><span>예정</span></div></div>
+        <div class="day"><div class="name">토</div><div class="plan future">🏃‍♀️ 러닝 7km</div>
+          <div class="act wait"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" role="img" aria-label="예정"><circle cx="12" cy="12" r="9"/><path d="M9 15h6" stroke-dasharray="0"/></svg><span>예정</span></div></div>
+        <div class="day"><div class="name">일</div><div class="plan future">🧘‍♀️ 요가 40분</div>
+          <div class="act wait"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" role="img" aria-label="예정"><circle cx="12" cy="12" r="9"/><path d="M9 15h6" stroke-dasharray="0"/></svg><span>예정</span></div></div>
+      </div>
+      <div class="legend">
+        <span>위 줄: 계획</span><span>아래 줄: 실제</span>
+        <span><i style="background:var(--done-bg)"></i>완료</span>
+        <span><i style="background:var(--miss-bg)"></i>미수행</span>
+        <span><i style="background:var(--adj-bg)"></i>재조정</span>
+      </div>
+      <div class="balance" data-logfit="balance">
+        <div class="t">종목 균형 (주 목표 대비)</div>
+        <div class="bar"><span class="n">러닝</span><div class="track"><div class="fill" style="width:33%;background:#2563EB"></div></div><span class="l">1 / 3회</span></div>
+        <div class="bar"><span class="n">근력</span><div class="track"><div class="fill" style="width:50%;background:#0F766E"></div></div><span class="l">1 / 2회</span></div>
+        <div class="bar"><span class="n">요가</span><div class="track"><div class="fill" style="width:0%;background:#B45309"></div></div><span class="l">0 / 2회</span></div>
+      </div>
+    </section>
+
+    <section class="card col-side">
+      <div><h2>제안과 응답</h2><p class="sub">최근 7일 · 학습 루프의 입력</p></div>
+      <div class="tiles" data-logfit="suggestion-stats">
+        <div class="tile"><div class="k">제안</div><div class="v">6</div></div>
+        <div class="tile accent"><div class="k">수용률</div><div class="v">50%</div></div>
+        <div class="tile"><div class="k">수용 · 거절</div><div class="v" style="font-size:20px">3 · 1</div></div>
+        <div class="tile"><div class="k">무응답</div><div class="v" style="font-size:20px">2</div></div>
+      </div>
+      <div data-logfit="suggestion-list" style="border-top:1px solid var(--line)">
+        <div class="reply"><div><div class="t">🏃‍♀️ 05:30 한강 러닝 제안</div><div class="w">11/4 · 응답까지 42분</div></div><span class="chip done">수용</span></div>
+        <div class="reply"><div><div class="t">🧘‍♀️ 흐린 날 실내 요가 제안</div><div class="w">11/2 · 응답까지 3분</div></div><span class="chip miss">거절</span></div>
+        <div class="reply"><div><div class="t">05:40 후속 알림</div><div class="w">11/1</div></div><span class="chip wait">무응답</span></div>
+      </div>
+      <button type="button" class="btn-ghost" style="color:var(--ink);border-color:var(--line);height:40px;border-radius:10px;font-weight:700;font-size:13px;background:#fff">CSV 내보내기</button>
+    </section>
+  </div>
+
+  <!-- 3열 -->
+  <div class="row">
+    <section class="card col-main">
+      <div><h2>학습된 선호</h2><p class="sub">응답에서 코치가 배운 것. Hermes 메모리에 유지됩니다.</p></div>
+      <div class="mem" data-logfit="memory-rules">
+        <!-- 비어 있으면: <div class="empty">아직 학습된 선호가 없어요. 제안에 응답하면 여기에 쌓입니다.</div> -->
+        <div class="m"><div class="r">공복 유산소는 05:30 제안 유지<span>10/28~</span></div><div class="f">아침 제안 4회 중 3회 수용</div></div>
+        <div class="m"><div class="r">근력 후 48시간 같은 부위 제외<span>기본 규칙</span></div><div class="f">하체 11/4 → 11/6까지 하체 제외</div></div>
+      </div>
+    </section>
+
+    <section class="card col-side">
+      <div><h2>나의 변화</h2><p class="sub">최근 4주</p></div>
+      <div style="display:flex;flex-direction:column;gap:10px" data-logfit="body-stats">
+        <div class="stat"><span class="k">체중</span><span class="v">62.0<small> kg · ▼0.8</small></span></div>
+        <div class="stat"><span class="k">체지방률</span><span class="v">28.0<small> % · ▼0.4p</small></span></div>
+        <div class="stat"><span class="k">근육량</span><span class="v">23.0<small> kg · 유지</small></span></div>
+      </div>
+      <p class="note">영양소·칼로리는 입력 기반 추정치입니다.</p>
+    </section>
+  </div>
+
+</div>
+
+<script>
     'use strict';
 
     var LOGFIT_TIME_ZONE = 'Asia/Seoul';
@@ -596,7 +839,39 @@
       document.getElementById('logfit-review-list').addEventListener('click', function (event) { var button = event.target.closest('[data-remove-review]'); if (!button) return; logFitDraftRecords.splice(Number(button.getAttribute('data-remove-review')), 1); renderReviewRecords(logFitDraftRecords); });
       document.getElementById('logfit-export-btn').addEventListener('click', logFitDownloadCsv); loadLogFitBridgeRecords().then(function (records) { renderLogFitDashboard(records); }); loadLogFitCalendarWindows();
     }
-    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('DOMContentLoaded', initLogFitUi);
-  </script>
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var bridge = 'http://127.0.0.1:8787';
+  var emoji = function (activity, type) {
+    if (type === 'meal') return '🍚'; if (type === 'rest') return '😴';
+    if (/러닝|조깅|달리|유산소/.test(String(activity || ''))) return '🏃‍♀️';
+    if (/요가/.test(String(activity || ''))) return '🧘‍♀️'; return '💪';
+  };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); };
+  var time = function (value) { var d = new Date(value); return Number.isNaN(d.getTime()) ? '--:--' : new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(d); };
+  var dateLabel = function (value) { var d = new Date(value); return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short' }).format(d); };
+  var chip = function (status) { var map = { executed: ['done', '실행됨'], proposed: ['adj', '제안 중'], waiting: ['wait', '대기'], accepted: ['done', '수용'], rejected: ['miss', '거절'], none: ['wait', '무응답'] }; var x = map[status] || ['wait', status || '대기']; return '<span class="chip ' + x[0] + '">' + x[1] + '</span>'; };
+  var face = function (kind, label) { var mouth = kind === 'done' ? '<path d="M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/>' : kind === 'miss' ? '<path d="M7.5 8.5l3 3m0-3l-3 3M13.5 8.5l3 3m0-3l-3 3M8.5 16.5c.9-1.3 2.1-2 3.5-2s2.6.7 3.5 2"/>' : '<path d="M9 15h6" stroke-dasharray="0"/>'; return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' + (kind === 'wait' ? ' stroke-dasharray="3 2"' : '') + ' role="img" aria-label="' + esc(label) + '"><circle cx="12" cy="12" r="9"/>' + mouth + '</svg>'; };
+  var getEvents = function (s) { return (s.events || []).filter(function (e) { return e.event_type === 'decision_log'; }); };
+  function renderStatus(state) { var e = getEvents(state).slice(-1)[0]; var n = e ? time(e.occurred_at) : '--:--'; var el = document.querySelector('[data-logfit="status"]'); if (el) el.textContent = 'Hermes 연결됨 · 크론 4개 활성 · 마지막 판단 ' + n; var today = document.querySelector('[data-logfit="today"]'); if (today) today.textContent = dateLabel(new Date()); }
+  function renderAsk(state) { var box = document.querySelector('[data-logfit="ask-result"]'); if (box) box.style.display = 'none'; var form = document.querySelector('.ask'); if (!form || form.dataset.bound) return; form.dataset.bound = '1'; var input = document.getElementById('ask'); form.addEventListener('submit', function (ev) { ev.preventDefault(); var result = classifyLogFitInput(input.value); var records = parseLogFitSentence(input.value).records; if (!box) return; box.style.display = 'flex'; box.innerHTML = '<span class="chip">코치 판별: ' + (result.kind === 'request' ? '요청 → 계획 체인' : result.kind === 'schedule' ? '일정' : '기록 ' + records.length + '건') + '</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + r.item : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : '휴식') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>'; var save = box.querySelector('.save'); if (save) save.onclick = function () { var result = confirmLogFitRecords(records); if (result.saved) { input.value = ''; box.style.display = 'none'; load(); } }; }); }
+  function renderLogs(state) { var host = document.querySelector('[data-logfit="decision-log"]'); if (!host) return; var logs = getEvents(state).slice(-8).reverse(); host.innerHTML = logs.length ? logs.map(function (event) { var m = event.metadata || {}; var d = m.decision_log || {}; var rec = (m.records || [])[0]; var title = d.decision === 'record' && rec ? emoji(rec.exercise_type || rec.item, rec.type) + ' ' + (rec.type === 'meal' ? '식사 기록 확인' : '운동 기록 확인') : d.decision === 'request' ? '🏃‍♀️ 운동 계획 생성 → 승인 대기' : d.decision === 'notification_merge' ? '🔔 05:30 알림 합침' : (m.message || d.decision || '코치 판단'); return '<div class="log-item"><div class="log-time">' + time(event.occurred_at) + '</div><div class="log-body"><div class="log-title">' + esc(title) + ' ' + chip(d.status || m.status) + '</div><div class="log-grid"><div><span class="k">입력</span><span class="v">' + esc((d.inputs && d.inputs.text) || m.message || '입력 기록') + '</span></div><div><span class="k">근거</span><span class="v">' + esc(d.reason || '근거 기록 없음') + '</span></div></div><div class="log-tools">도구: ' + esc((d.tools || []).join(' → ')) + '</div></div></div>'; }).join('') : '<div class="empty">오늘은 아직 판단 로그가 없어요.</div>'; }
+  function response(text) { return fetch(bridge + '/api/responses', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ text: text }) }).then(function (r) { return r.json(); }).then(function (r) { load(); return r; }); }
+  function renderNext(state) { var host = document.querySelector('[data-logfit="next-suggestion"]'); if (!host) return; var suggestions = getEvents(state).map(function (e) { return e.metadata && e.metadata.suggestion; }).filter(Boolean); var s = suggestions.slice(-1)[0]; if (!s || (s.response !== 'none' && s.response !== 'accepted')) { host.innerHTML = '<div class="empty" style="color:#BFDBFE">오늘은 대기 중인 제안이 없어요</div>'; return; } var accepted = s.response === 'accepted'; var option = s.options && s.options[0]; var title = accepted ? '✅ 승인됨 · 05:30 알림' : (option ? emoji(option.activity) + ' ' + option.date.slice(5).replace('-', '월 ') + ' ' + option.time + '<br>' + option.activity : '다음 제안'); host.innerHTML = '<div><div class="eyebrow">' + (accepted ? '제안 처리 완료' : '다음 제안 · 승인 대기') + '</div><h2>' + title + '</h2></div><div class="next-lines"><div><span class="k">근거</span><span>' + esc(s.reason || '판단 근거를 확인해 주세요.') + '</span></div><div><span class="k">일정</span><span>캘린더 연결 상태를 기준으로 계산</span></div></div><div class="next-actions">' + (accepted ? '' : '<button type="button" class="btn-primary" data-response="1안 승인">승인하고 알림 등록</button><button type="button" class="btn-ghost" data-response="대안 선택">대안으로</button><button type="button" class="btn-ghost small" data-response="거절">거절</button>') + '</div>'; host.querySelectorAll('[data-response]').forEach(function (b) { b.onclick = function () { response(b.dataset.response); }; }); }
+  function renderWeek(state) { var host = document.querySelector('[data-logfit="week"]'); if (!host) return; var now = new Date(); var k = getKstParts(now); var today = getKstDate(now); var monday = addKstDays(today, -((k.weekday + 6) % 7)); var plans = (state.plans || []).flatMap(function (p) { return p.items || []; }); var records = state.records || []; var names = ['월','화','수','목','금','토','일']; host.innerHTML = names.map(function (name, i) { var date = addKstDays(monday, i); var p = plans.find(function (x) { return x.date === date; }); var r = records.find(function (x) { return x.record_date === date && x.completion === 'completed'; }); var status = r ? 'done' : p && p.status === 'planned' ? 'wait' : 'wait'; var activity = p ? emoji(p.activity) + ' ' + p.activity : '—'; var actual = r ? emoji(r.exercise_type || r.activity_name, r.type) + ' ' + (r.duration_min ? r.duration_min + '분' : '기록') : status === 'wait' ? '예정' : '미수행'; return '<div class="day"><div class="name">' + name + '</div><div class="plan ' + (p ? 'future' : '') + '">' + esc(activity) + '</div><div class="act ' + status + '">' + face(status, status === 'done' ? '완료' : '예정') + '<span>' + esc(actual) + '</span></div></div>'; }).join(''); var sub = document.querySelector('[data-logfit="week-sub"]'); if (sub) sub.textContent = '계획 ' + plans.length + '건 · 실제 완료 ' + records.filter(function (r) { return r.completion === 'completed'; }).length + '건'; var range = document.querySelector('[data-logfit="week-range"]'); if (range) range.textContent = monday.slice(5).replace('-', '/') + ' – ' + addKstDays(monday, 6).slice(5).replace('-', '/'); }
+  function renderBalance(state) { var host = document.querySelector('[data-logfit="balance"]'); if (!host) return; var records = state.records || []; var goals = [['러닝',3,'#2563EB'],['근력',2,'#0F766E'],['요가',2,'#B45309']]; host.innerHTML = '<div class="t">종목 균형 (주 목표 대비)</div>' + goals.map(function (g) { var n = records.filter(function (r) { return r.completion === 'completed' && (g[0] === '러닝' ? /러닝|조깅|유산소/.test(r.exercise_type || r.activity_name || '') : g[0] === '요가' ? /요가/.test(r.exercise_type || '') : /근력/.test(r.exercise_type || '') ); }).length; return '<div class="bar"><span class="n">' + g[0] + '</span><div class="track"><div class="fill" style="width:' + Math.min(100, n / g[1] * 100) + '%;background:' + g[2] + '"></div></div><span class="l">' + n + ' / ' + g[1] + '회</span></div>'; }).join(''); }
+  function renderSuggestions(state) { var ss = getEvents(state).map(function (e) { return e.metadata && e.metadata.suggestion; }).filter(Boolean).slice(-7).reverse(); var stats = document.querySelector('[data-logfit="suggestion-stats"]'); var list = document.querySelector('[data-logfit="suggestion-list"]'); if (stats) { var a=ss.filter(function(s){return s.response==='accepted'}).length, r=ss.filter(function(s){return s.response==='rejected'}).length, n=ss.filter(function(s){return s.response==='none'}).length; stats.innerHTML='<div class="tile"><div class="k">제안</div><div class="v">'+ss.length+'</div></div><div class="tile accent"><div class="k">수용률</div><div class="v">'+(ss.length?Math.round(a/ss.length*100):0)+'%</div></div><div class="tile"><div class="k">수용 · 거절</div><div class="v" style="font-size:20px">'+a+' · '+r+'</div></div><div class="tile"><div class="k">무응답</div><div class="v" style="font-size:20px">'+n+'</div></div>'; } if (list) { list.innerHTML=ss.slice(0,4).map(function(s){return '<div class="reply"><div><div class="t">'+esc((s.options&&s.options[0]&&s.options[0].activity)||'운동 제안')+'</div><div class="w">'+esc(s.created_at&&dateLabel(s.created_at)||'최근')+'</div></div>'+chip(s.response)+'</div>';}).join('')+'<button type="button" class="btn-ghost" data-export style="color:var(--ink);border-color:var(--line);height:40px;border-radius:10px;font-weight:700;font-size:13px;background:#fff">CSV 내보내기</button>'; var b=list.querySelector('[data-export]'); if(b)b.onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportLogFitCsv(state.records||[])],{type:'text/csv'}));a.download='logfit-records-verification.csv';a.click();}; } }
+  function renderMemory(state) { var host=document.querySelector('[data-logfit="memory-rules"]'); if(!host)return; var rules=state.memory_rules||[]; host.innerHTML=rules.length?rules.map(function(r){return '<div class="m"><div class="r">'+esc(r.rule)+'<span>'+esc(r.since||'')+'</span></div><div class="f">'+esc(r.evidence||'')+'</div></div>';}).join(''):'<div class="empty">아직 학습된 선호가 없어요. 제안에 응답하면 여기에 쌓입니다.</div>'; }
+  function renderBodyStats(state) { var host=document.querySelector('[data-logfit="body-stats"]'); if(host)host.innerHTML='<div class="stat"><span class="k">체중</span><span class="v">기록 없음</span></div><div class="stat"><span class="k">체지방률</span><span class="v">기록 없음</span></div><div class="stat"><span class="k">근육량</span><span class="v">기록 없음</span></div>'; }
+  function bindAsk() { var input=document.getElementById('ask'); var form=document.querySelector('.ask'); if(form)form.addEventListener('submit',function(e){e.preventDefault();}); }
+  function load() { fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderStatus(s);renderAsk(s);renderLogs(s);renderNext(s);renderWeek(s);renderBalance(s);renderSuggestions(s);renderMemory(s);renderBodyStats(s);}); }
+  if (document.getElementById('ask')) { bindAsk(); load(); }
+})();
+</script>
+
 </body>
 </html>
