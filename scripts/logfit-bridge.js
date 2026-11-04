@@ -13,9 +13,9 @@ const statePath = path.join(runtimeDir, 'state.json');
 function readState() {
   try {
     const value = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-    return value && typeof value === 'object' ? value : { schedules: [], events: [], records: [], plans: [] };
+    return value && typeof value === 'object' ? value : { schedules: [], events: [], records: [], plans: [], body_stats: [] };
   } catch (_) {
-    return { schedules: [], events: [], records: [], plans: [] };
+    return { schedules: [], events: [], records: [], plans: [], body_stats: [] };
   }
 }
 
@@ -65,6 +65,16 @@ function upsertPlan(plan) {
   const index = state.plans.findIndex((item) => item.plan_id === normalized.plan_id);
   if (index >= 0) state.plans[index] = { ...state.plans[index], ...normalized }; else state.plans.push(normalized);
   return writeState(state).plans.find((item) => item.plan_id === normalized.plan_id);
+}
+
+function upsertBodyStats(entry) {
+  if (!entry || !entry.record_date || !entry.values) throw new Error('record_date and values are required');
+  const state = readState();
+  if (!Array.isArray(state.body_stats)) state.body_stats = [];
+  const normalized = { id: entry.id || `body-${entry.record_date}`, record_date: entry.record_date, ...entry.values, source: entry.source || 'telegram_confirmed', updated_at: new Date().toISOString() };
+  const index = state.body_stats.findIndex((item) => item.record_date === normalized.record_date);
+  if (index >= 0) state.body_stats[index] = { ...state.body_stats[index], ...normalized }; else state.body_stats.push(normalized);
+  return writeState(state).body_stats.find((item) => item.id === normalized.id);
 }
 
 function upsertCompletion(record) {
@@ -129,4 +139,4 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
 
 if (require.main === module) startServer();
 
-module.exports = { readState, writeState, upsertSchedule, appendEvent, upsertPlan, upsertCompletion, startServer, statePath };
+module.exports = { readState, writeState, upsertSchedule, appendEvent, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };

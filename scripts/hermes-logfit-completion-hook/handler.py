@@ -74,6 +74,7 @@ def handle(event_type: str, context: dict):
                     'status': result.get('status'),
                     'message': result.get('message'),
                     'records': result.get('records', []),
+                    'body_stats': result.get('body_stats'),
                     'plan': result.get('plan'),
                     'suggestion': result.get('suggestion'),
                     'steps': result.get('steps', []),

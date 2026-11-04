@@ -26,4 +26,9 @@ assert.strictEqual(planned.status, 'awaiting_user_approval');
 assert.match(planned.message, /🏃‍♀️|🧘‍♀️|💪/);
 assert.match(planned.message, /6℃/);
 
-console.log('PASS Telegram routes record, schedule, and request intents');
+const bodyStats = routeTelegramMessage('11월 5일 체중 62.4kg, 체지방률 27.8%, 근육량 23.1kg');
+assert.strictEqual(bodyStats.kind, 'body_stats');
+assert.strictEqual(bodyStats.status, 'awaiting_confirmation');
+assert.match(bodyStats.message, /체중 62\.4kg/);
+
+console.log('PASS Telegram routes record, schedule, request, and body stats intents');

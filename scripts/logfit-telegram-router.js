@@ -3,6 +3,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const { classifyInput, buildRecordConfirmation } = require('./logfit-intent');
+const { parseBodyStatsMessage, formatBodyStatsConfirmation } = require('./logfit-body-stats');
 const { buildPlanSuggestion, formatPlanSuggestionMessage } = require('./logfit-plan-chain');
 
 let parserContext;
@@ -19,6 +20,8 @@ function getParserContext() {
 }
 
 function routeTelegramMessage(text, now = new Date(), planContext = null) {
+  const bodyStats = parseBodyStatsMessage(text, now);
+  if (bodyStats.kind === 'body_stats') return { kind: 'body_stats', reason: 'body_measurement_language', status: 'awaiting_confirmation', body_stats: bodyStats, message: formatBodyStatsConfirmation(bodyStats) };
   const classification = classifyInput(text);
   if (classification.kind === 'record') {
     const parsed = getParserContext().parseLogFitSentence(text, now);

@@ -52,4 +52,9 @@ assert.strictEqual(saved.status, 'saved');
 assert.strictEqual(saved.state.records.length, 1);
 assert.match(saved.message, /저장했어요/);
 
+const bodySaved = handleTelegramResponse('저장', { events: [{ event_type: 'decision_log', metadata: { kind: 'body_stats', status: 'awaiting_confirmation', body_stats: { record_date: '2026-11-05', values: { weight_kg: 62.4, body_fat_pct: 27.8, muscle_kg: 23.1 } } } }], body_stats: [] }, new Date(), {});
+assert.strictEqual(bodySaved.status, 'saved');
+assert.strictEqual(bodySaved.state.body_stats[0].weight_kg, 62.4);
+assert.strictEqual(bodySaved.message, '기록했어요.');
+
 console.log('PASS Telegram approval, alternative, rejection, duplicate, no-pending, and record-save responses');

@@ -89,6 +89,22 @@ function handleRecordResponse(reply, state, pending, now) {
   return { status: 'unhandled', state, message: '저장·수정·취소 중 하나로 답해 주세요.' };
 }
 
+function handleBodyStatsResponse(reply, state, pending) {
+  const choice = normalizeResponse(reply);
+  if (choice.kind === 'save') {
+    if (!Array.isArray(state.body_stats)) state.body_stats = [];
+    const entry = pending.event.metadata.body_stats;
+    const index = state.body_stats.findIndex((item) => item.record_date === entry.record_date);
+    const saved = { id: `body-${entry.record_date}`, record_date: entry.record_date, ...(entry.values || {}), source: 'telegram_confirmed', updated_at: new Date().toISOString() };
+    if (index >= 0) state.body_stats[index] = { ...state.body_stats[index], ...saved }; else state.body_stats.push(saved);
+    updateEvent(state, pending.index, { status: 'executed', confirmation: 'saved' });
+    return { status: 'saved', state, message: '기록했어요.' };
+  }
+  if (choice.kind === 'edit') return { status: 'edit_requested', state, message: '체중·체지방률·근육량을 다시 보내주세요.' };
+  if (choice.kind === 'cancel') { updateEvent(state, pending.index, { status: 'cancelled', confirmation: 'cancelled' }); return { status: 'cancelled', state, message: '신체 기록을 저장하지 않고 취소했어요.' }; }
+  return { status: 'unhandled', state, message: '저장·수정·취소 중 하나로 답해 주세요.' };
+}
+
 function handleTelegramResponse(reply, inputState = {}, now = new Date(), options = {}) {
   const state = JSON.parse(JSON.stringify(inputState || {}));
   if (!Array.isArray(state.events)) state.events = [];
@@ -101,6 +117,7 @@ function handleTelegramResponse(reply, inputState = {}, now = new Date(), option
   }
   const metadata = pending.event.metadata || {};
   if (metadata.suggestion) return handleSuggestionResponse(reply, state, now, options);
+  if (metadata.kind === 'body_stats') return handleBodyStatsResponse(reply, state, pending);
   if (metadata.kind === 'record') return handleRecordResponse(reply, state, pending, now);
   return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
 }
