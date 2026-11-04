@@ -19,13 +19,29 @@ function getParserContext() {
   return parserContext;
 }
 
+function enrichTelegramRecords(records, text) {
+  const source = String(text || '');
+  const distanceMatch = source.match(/(\d+(?:\.\d+)?)\s*km/i);
+  const paceMatch = source.match(/(?:평균\s*)?(?:1\s*km\s*)?(\d+)\s*(?:분\s*(?:(\d+)\s*초)?|:\s*(\d{1,2}))/);
+  const distance = distanceMatch ? Number(distanceMatch[1]) : null;
+  const pace = paceMatch ? Number(paceMatch[1]) * 60 + Number(paceMatch[2] || paceMatch[3] || 0) : null;
+  return records.map((record) => {
+    if (record.type !== 'exercise' || !/(러닝|달리기|달렸|조깅|km)/i.test(source)) return record;
+    const updated = { ...record, exercise_type: '러닝', activity_name: '러닝' };
+    if (distance != null) updated.distance_km = distance;
+    if (pace != null) { updated.pace_sec_per_km = pace; updated.duration_min = distance != null ? distance * pace / 60 : updated.duration_min; }
+    return updated;
+  });
+}
+
 function routeTelegramMessage(text, now = new Date(), planContext = null) {
   const bodyStats = parseBodyStatsMessage(text, now);
   if (bodyStats.kind === 'body_stats') return { kind: 'body_stats', reason: 'body_measurement_language', status: 'awaiting_confirmation', body_stats: bodyStats, message: formatBodyStatsConfirmation(bodyStats) };
   const classification = classifyInput(text);
   if (classification.kind === 'record') {
     const parsed = getParserContext().parseLogFitSentence(text, now);
-    return { ...classification, status: 'awaiting_confirmation', records: parsed.records, message: buildRecordConfirmation(parsed.records) };
+    const records = enrichTelegramRecords(parsed.records, text);
+    return { ...classification, status: 'awaiting_confirmation', records, message: buildRecordConfirmation(records) };
   }
   if (classification.kind === 'schedule') {
     const plan = getParserContext().parseLogFitPlanIntent(text, now);

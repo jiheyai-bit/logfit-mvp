@@ -448,7 +448,26 @@
   - `docs/evidence/2026-11-06/dashboard-1280.png`
   - `docs/evidence/2026-11-06/dashboard-390.png`
 
-## 2026-11-05 — 미수행 상태와 신체 기초 정보
+## 2026-11-05 — 3km 러닝 라우팅 보강
+
+### 작업 범위
+
+- `완료·성공·했어·했다·뛰었어·끝냈어·다녀왔어·먹었어·마셨어` 완료 표현과 거리·시간·종목 단어를 기록 후보 판별에 추가했다.
+- pending suggestion 여부와 관계없이 운동·식사·휴식 기록은 LogFit parser로 라우팅한다.
+- `3km 달리기 성공`을 `러닝 · 3km` 기록 확인 메시지로 변환한다.
+- 기존 동일 기록을 중복 저장하지 않도록 확인 저장에 중복 검사를 추가했다.
+- 2026-11-05 러닝 기록을 `distance_km=3`, `pace_sec_per_km=420`, `duration_min=21`, `completion=completed`로 runtime에 저장했다.
+- 일반 대화 규칙에 운동·식사·휴식 기록을 파일이나 메모리에 저장하지 않는 원칙을 추가했다.
+- 잘못 재생성된 `/home/jhkim/workout_log.md`를 삭제했다.
+
+### 검증
+
+- `3km 달리기 성공` 라우팅 통합 테스트: PASS.
+- 일반 문장 hook 미응답 테스트: PASS.
+- 05:30 후속 suggestion accepted 상태 확인: PASS.
+- 확인 메시지 Telegram 전달 Job `de18ceb1045f`: PASS, 2026-11-05 06:51:36.
+- Calendar API 403 해결 확인: `gws calendar +agenda`가 일정 2건을 반환했고 브리지도 `connected=true`.
+
 
 ### 작업 범위
 

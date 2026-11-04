@@ -16,7 +16,10 @@ const ACTIVITY_EMOJI = {
 };
 
 function hasRecordLanguage(text) {
-  return /(먹었어|먹었다|먹었어요|마셨어|마셨다|했어|했다|했어요|했(?:고|으며|지만)|완료|진행|기록했|남겼|쉬었어|쉬었다|기록해)/.test(text);
+  const source = String(text || '');
+  const completion = /(완료|성공|했어|했다|했어요|뛰었어|끝냈어|다녀왔어|먹었어|먹었다|먹었어요|마셨어|마셨다|했(?:고|으며|지만)|진행|기록했|남겼|쉬었어|쉬었다|기록해)/.test(source);
+  const activityOrMeasure = /(\d+(?:\.\d+)?\s*km|\d+(?:\.\d+)?\s*(?:분|시간)|러닝|달리기|달렸|뛰|요가|근력|스쿼트|운동|먹|마시|휴식|쉬었)/i.test(source);
+  return completion && activityOrMeasure;
 }
 
 function hasScheduleLanguage(text) {
@@ -59,7 +62,8 @@ function describeRecord(record) {
   let name = record.exercise_type || record.activity_name || '근력운동';
   if (/하체/.test(String(record.raw_text || '')) && /근력/.test(String(record.raw_text || ''))) name = '하체 근력운동';
   const duration = record.duration_min == null ? '' : ` · ${record.duration_min}분`;
-  return `${emoji} ${name}${duration}`;
+  const distance = record.distance_km == null ? '' : ` · ${record.distance_km}km`;
+  return `${emoji} ${name}${distance}${duration}`;
 }
 
 function buildRecordConfirmation(records) {

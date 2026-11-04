@@ -26,6 +26,12 @@ assert.strictEqual(planned.status, 'awaiting_user_approval');
 assert.match(planned.message, /🏃‍♀️|🧘‍♀️|💪/);
 assert.match(planned.message, /6℃/);
 
+const threeKm = routeTelegramMessage('3km 달리기 성공');
+assert.strictEqual(threeKm.kind, 'record');
+assert.strictEqual(threeKm.records[0].distance_km, 3);
+assert.strictEqual(threeKm.records[0].exercise_type, '러닝');
+assert.match(threeKm.message, /🏃‍♀️ 러닝 · 3km/);
+
 const bodyStats = routeTelegramMessage('11월 5일 체중 62.4kg, 체지방률 27.8%, 근육량 23.1kg');
 assert.strictEqual(bodyStats.kind, 'body_stats');
 assert.strictEqual(bodyStats.status, 'awaiting_confirmation');

@@ -23,5 +23,12 @@ assert.strictEqual(bridge.readState().plans[0].items[0].activity, '러닝');
 const generalOutput = execFileSync('python3', ['-c', "import sys; sys.path.insert(0, 'scripts/hermes-logfit-completion-hook'); import handler; handler.handle('agent:start', {'platform':'telegram','message':'오늘 기분 좋아'})"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env }, encoding: 'utf8' });
 assert.strictEqual(generalOutput, '');
 
-console.log('PASS polling-to-hook-to-response routing and general-message handoff');
+const recordOutput = execFileSync('python3', ['-c', "import sys; sys.path.insert(0, 'scripts/hermes-logfit-completion-hook'); import handler; handler.handle('agent:start', {'platform':'telegram','message':'3km 달리기 성공'})"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env }, encoding: 'utf8' });
+assert.match(recordOutput, /\[logfit-router\] kind=record/);
+assert.match(recordOutput, /🏃‍♀️ 러닝 · 3km/);
+assert.doesNotMatch(recordOutput, /workout_log/);
+const recordEvent = bridge.readState().events.find((event) => event.metadata && event.metadata.records && event.metadata.records[0].distance_km === 3);
+assert.ok(recordEvent, '3km record must be routed to LogFit');
+
+console.log('PASS polling-to-hook-to-response routing, record routing, and general-message handoff');
 fs.rmSync(runtime, { recursive: true, force: true });

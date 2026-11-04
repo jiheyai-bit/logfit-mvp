@@ -80,7 +80,10 @@ function handleRecordResponse(reply, state, pending, now) {
   if (choice.kind === 'save') {
     const records = pending.event.metadata.records || [];
     if (!Array.isArray(state.records)) state.records = [];
-    records.forEach((record, index) => { state.records.push({ ...record, id: record.id || `telegram-record-${Date.now()}-${index}`, completion: record.completion || 'completed', source: 'telegram_confirmed' }); });
+    records.forEach((record, index) => {
+      const duplicate = state.records.some((item) => item.raw_text === record.raw_text && item.record_date === record.record_date);
+      if (!duplicate) state.records.push({ ...record, id: record.id || `telegram-record-${Date.now()}-${index}`, completion: record.completion || 'completed', source: 'telegram_confirmed' });
+    });
     updateEvent(state, pending.index, { status: 'executed', confirmation: 'saved' });
     return { status: 'saved', state, message: `확인한 기록 ${records.length}건을 저장했어요.` };
   }
