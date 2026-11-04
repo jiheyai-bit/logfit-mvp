@@ -130,4 +130,10 @@ test('persists confirmed records and reloads the same records from localStorage'
   assert.strictEqual(JSON.stringify(context.loadLogFitRecords()), JSON.stringify(saved));
 });
 
+test('does not treat clock minutes as exercise duration', () => {
+  const records = context.parseLogFitSentence('11월 4일 오후 8시 30분 하체 근력운동 1시간 진행', now).records;
+  assert.strictEqual(records.length, 1);
+  assert.strictEqual(records[0].duration_min, 60);
+});
+
 console.log('Task 3 synthetic checks complete');

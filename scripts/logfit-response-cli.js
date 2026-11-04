@@ -7,6 +7,7 @@ const input = JSON.parse(process.argv[2] || '{}');
 const state = readState();
 const result = handleTelegramResponse(input.text || '', state, input.now ? new Date(input.now) : new Date(), {
   weatherNotification: input.weather_notification || null,
+  merge_weather: true,
   registerCron: (item) => input.cron_job_id || null
 });
 if (result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);

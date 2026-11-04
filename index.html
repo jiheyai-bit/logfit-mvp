@@ -184,7 +184,7 @@
         var lower = piece;
         var isRest = /(휴식|쉬었|쉬어|푹\s*잤|휴식을)/.test(lower);
         var isExercise = /(운동|요가|걷기|걷고|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기)/.test(lower);
-        var duration = piece.match(/(?:(\d+(?:\.\d+)?)\s*시간)(?:\s*(\d+(?:\.\d+)?)\s*분)?|(\d+(?:\.\d+)?)\s*분/);
+        var duration = piece.match(/(?:(\d+(?:\.\d+)?)\s*시간)(?:\s*(\d+(?:\.\d+)?)\s*분)?|(?<!시\s)(?<!시)(?<!\d)(\d+(?:\.\d+)?)\s*분/);
         var durationMinutes = duration ? (duration[1] ? Number(duration[1]) * 60 + (duration[2] ? Number(duration[2]) : 0) : Number(duration[3])) : null;
         if (isRest && !isExercise) {
           records.push(normalizeLogFitRecord({ type: 'rest', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty, completion: resolution.certainty === 'uncertain' || hasUnclearLogFitCompletion(piece) ? 'uncertain' : 'completed', item: cleanLogFitItem(piece) }, created));

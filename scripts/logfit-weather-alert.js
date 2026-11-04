@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-const { appendEvent } = require('./logfit-bridge');
+const { appendEvent, readState, writeState } = require('./logfit-bridge');
 
 const LATITUDE = Number(process.env.LOGFIT_LATITUDE || 37.5283);
 const LONGITUDE = Number(process.env.LOGFIT_LONGITUDE || 126.9349);
@@ -20,6 +20,31 @@ function evaluateForecast(forecast) {
   if (Number(forecast.precipitation_mm) > 0 || Number(forecast.snowfall_cm) > 0) reasons.push('precipitation_present');
   if (!Number.isFinite(forecast.wind_speed_kmh) || forecast.wind_speed_kmh > MAX_WIND_SPEED_KMH) reasons.push('wind_too_strong');
   return { suitable: reasons.length === 0, reasons };
+}
+
+function renderAlertWithPlans(forecast, plans = []) {
+  const base = renderAlert(forecast);
+  const plan = plans.find((item) => item.date === String(forecast.forecast_at || '').slice(0, 10) && item.time === '06:00');
+  if (!plan || !base) return base;
+  const activity = plan.activity === '러닝' ? '🏃‍♀️ 한강 5km 러닝' : plan.activity === '요가' ? '🧘‍♀️ 요가' : `💪 ${plan.activity}`;
+  return [`${activity} 계획이 있어요.`, `오늘 ${plan.time} ${activity} ${plan.duration_min}분`, `05:30 기온 ${forecast.temperature_c}℃ · 강수 ${forecast.precipitation_probability}% · 바람 ${forecast.wind_speed_kmh}km/h`, '', base].join('\n');
+}
+
+function mergeApprovedPlansIntoState(state, forecast, cronJobId = process.env.LOGFIT_WEATHER_CRON_JOB_ID || '360294886eb8') {
+  const date = String(forecast.forecast_at || '').slice(0, 10);
+  const plans = Array.isArray(state.plans) ? state.plans : [];
+  const merged = [];
+  plans.forEach((plan) => (plan.items || []).forEach((item) => {
+    if (item.date !== date || item.time !== '06:00' || item.cron_job_id) return;
+    item.reminder_at = `${date}T05:30:00+09:00`;
+    item.cron_job_id = cronJobId;
+    merged.push(item);
+  }));
+  if (merged.length) {
+    state.events = Array.isArray(state.events) ? state.events : [];
+    state.events.push({ event_id: `event-${Date.now().toString(36)}`, schedule_id: 'routine-hangang-5km-weather', event_type: 'decision_log', occurred_at: new Date().toISOString(), metadata: { decision_log: { at: new Date().toISOString(), decision: 'notification_merge', inputs: { plan_items: merged.map((item) => item.item_id), weather_cron_job_id: cronJobId }, reason: '06:00 운동의 30분 전 알림이 기존 05:30 날씨 알림과 같은 시각이므로 한 메시지로 합침', tools: ['weather_alert', 'plan_lookup'], status: 'executed' } } });
+  }
+  return merged;
 }
 
 function renderAlert(forecast) {
@@ -79,9 +104,13 @@ async function fetchForecast(fetchImpl = globalThis.fetch, now = new Date()) {
 async function main() {
   try {
     const forecast = await fetchForecast();
-    const message = renderAlert(forecast);
+    const state = readState();
+    const planItems = (state.plans || []).flatMap((plan) => plan.items || []).filter((item) => item.date === String(forecast.forecast_at || '').slice(0, 10) && item.status === 'planned');
+    const merged = mergeApprovedPlansIntoState(state, forecast);
+    const message = renderAlertWithPlans(forecast, planItems);
     if (message) {
-      appendEvent({ schedule_id: ROUTINE_ID, event_type: 'weather_alert_sent', occurred_at: new Date().toISOString(), metadata: { forecast } });
+      writeState(state);
+      appendEvent({ schedule_id: ROUTINE_ID, event_type: 'weather_alert_sent', occurred_at: new Date().toISOString(), metadata: { forecast, merged_plan_item_ids: merged.map((item) => item.item_id) } });
       process.stdout.write(message + '\n');
     }
   } catch (error) {
@@ -91,4 +120,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { evaluateForecast, renderAlert, fetchForecast, kstHourKey };
+module.exports = { evaluateForecast, renderAlert, renderAlertWithPlans, mergeApprovedPlansIntoState, fetchForecast, kstHourKey };

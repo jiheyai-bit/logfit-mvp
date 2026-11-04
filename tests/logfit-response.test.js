@@ -14,12 +14,16 @@ function suggestionEvent() {
 }
 
 const approved = handleTelegramResponse('1안 승인', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), {
+  merge_weather: true,
   registerCron: () => 'cron-plan-1'
 });
 assert.strictEqual(approved.status, 'accepted');
 assert.strictEqual(approved.state.plans[0].items[0].item_id, 'plan-item-1');
-assert.strictEqual(approved.state.events[0].metadata.suggestion.executed_action.cron_job_id, 'cron-plan-1');
+assert.strictEqual(approved.state.plans[0].items[0].reminder_at, '2026-11-06T05:30:00+09:00');
+assert.strictEqual(approved.state.plans[0].items[0].cron_job_id, '360294886eb8');
+assert.strictEqual(approved.state.events[0].metadata.suggestion.executed_action.cron_job_id, '360294886eb8');
 assert.match(approved.message, /🏃‍♀️.*06:00/);
+assert.match(approved.message, /05:30에 알려드릴게요/);
 
 const alternative = handleTelegramResponse('대안 선택', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), {
   registerCron: () => 'cron-plan-2'

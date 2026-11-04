@@ -55,9 +55,12 @@ function handleSuggestionResponse(reply, state, now, options) {
   const itemId = `plan-item-${state.plans.reduce((count, plan) => count + (Array.isArray(plan.items) ? plan.items.length : 0), 0) + 1}`;
   const planItem = { ...option, item_id: itemId, status: 'planned' };
   const plannedStart = `${option.date}T${option.time}:00+09:00`;
-  const weather = options && options.weatherNotification;
-  const merge = mergeNotification({ planned_start_at: plannedStart, cron_job_id: null }, weather);
+  const reminderAt = `${option.date}T${option.time === '06:00' ? '05:30' : option.time}:00+09:00`;
+  const weather = options && options.weatherNotification || (options && options.merge_weather && option.time === '06:00' ? { at: reminderAt, cron_job_id: '360294886eb8' } : null);
+  const merge = mergeNotification({ planned_start_at: reminderAt, cron_job_id: null }, weather);
   const cronId = merge.merged ? merge.cron_job_id : (options && options.registerCron ? options.registerCron(planItem) : null);
+  planItem.reminder_at = `${option.date}T${option.time === '06:00' ? '05:30' : option.time}:00+09:00`;
+  planItem.cron_job_id = cronId;
   const planId = `plan-${option.date}`;
   const plan = state.plans.find((value) => value.plan_id === planId) || { plan_id: planId, week_start: option.date, items: [], adjustments: [] };
   plan.items.push(planItem);

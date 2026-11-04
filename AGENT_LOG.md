@@ -350,3 +350,20 @@
 - 실제 임시 Gateway hook 실행에서 계획 제안 후 `1안 승인`이 plan item과 executed_action을 저장하는 것을 확인했다.
 - 기존 Task 2·Task 3·LogFit 2.0·브리지 회귀 테스트: PASS.
 - 내장 JavaScript 문법 검사와 `git diff --check`: PASS.
+
+## 2026-11-05 — 05:30 알림 병합
+
+### 작업 범위
+
+- 06:00 운동의 알림 시각을 05:30으로 계산한다.
+- 기존 날씨 알림 Job `360294886eb8`에 승인된 계획을 합치고 별도 Cron을 생성하지 않는다.
+- plan item에 `reminder_at=2026-11-06T05:30:00+09:00`과 `cron_job_id=360294886eb8`을 기록한다.
+- 날씨 알림 메시지에 06:00 러닝 계획과 실제 기온·강수·풍속을 함께 표시한다.
+- 알림 병합 근거를 `decision_log`에 저장한다.
+- 확인 메시지를 `05:30에 알려드릴게요`로 통일한다.
+
+### 검증
+
+- 날씨 알림 병합 테스트: PASS.
+- 승인 응답의 plan item reminder·cron ID 테스트: PASS.
+- 실제 runtime plan item: `plan-item-1`, 06:00 러닝 30분, 05:30 알림, Job `360294886eb8`.

@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { evaluateForecast, renderAlert } = require('../scripts/logfit-weather-alert');
+const { evaluateForecast, renderAlert, renderAlertWithPlans } = require('../scripts/logfit-weather-alert');
 
 const good = {
   temperature_c: 12,
@@ -39,4 +39,8 @@ const cloudyAlert = renderAlert(cloudy);
 assert.match(cloudyAlert, /흐린 날씨/);
 assert.match(cloudyAlert, /실내/);
 
-console.log('PASS weather alert evaluates safe conditions and stays silent otherwise');
+const combined = renderAlertWithPlans({ ...good, forecast_at: '2026-11-06T05:30:00+09:00' }, [{ date: '2026-11-06', time: '06:00', activity: '러닝', duration_min: 30 }]);
+assert.match(combined, /오늘 06:00 .*러닝/);
+assert.match(combined, /기온 12℃ · 강수 10% · 바람 9km\/h/);
+
+console.log('PASS weather alert evaluates safe conditions, merges approved plans, and stays silent otherwise');
