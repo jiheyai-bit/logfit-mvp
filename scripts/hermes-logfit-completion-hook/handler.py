@@ -43,7 +43,7 @@ def handle(event_type: str, context: dict):
             'at': now,
             'decision': result.get('kind'),
             'inputs': {'channel': 'telegram', 'text': message},
-            'reason': result.get('reason'),
+            'reason': result.get('reason') or ('planning_request' if result.get('kind') == 'request' else None),
             'tools': [step.get('step') for step in result.get('steps', [])] or (['classifyInput', 'parseLogFitSentence'] if result.get('kind') == 'record' else ['classifyInput']),
             'status': 'waiting' if result.get('status', '').startswith('awaiting_') else 'proposed',
         }
