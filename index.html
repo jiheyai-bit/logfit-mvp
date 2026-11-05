@@ -155,7 +155,7 @@ button{font-family:inherit;cursor:pointer}
 [data-logfit="decision-log"]{overflow-x:hidden}
 
 @media (min-width:1100px) and (min-height:680px){
-  .page{height:100vh;max-width:1480px;padding:14px 28px;gap:12px;overflow:hidden}
+  .page{max-width:1480px;padding:14px 28px;gap:12px}
   .header{flex-wrap:nowrap;align-items:flex-end}
   .header .eyebrow{font-size:12px}
   .header h1{margin:2px 0 0;font-size:26px}
@@ -166,13 +166,13 @@ button{font-family:inherit;cursor:pointer}
   .ask .mic{width:36px;height:36px}
   .board{flex:1 1 auto;min-height:0;display:grid;gap:12px;
     grid-template-columns:minmax(0,1.3fr) minmax(0,1.25fr) minmax(0,.95fr);
-    grid-template-rows:auto minmax(0,1fr);
+    grid-template-rows:auto 1fr;align-items:stretch;
     grid-template-areas:"log week next" "log replies next"}
   .area-log{grid-area:log}.area-week{grid-area:week}.area-next{grid-area:next}.area-replies{grid-area:replies}
   .card{padding:14px 20px;gap:10px;border-radius:20px;min-height:0}
   .card h2{font-size:18px}
   .card .sub{margin-top:2px;font-size:12px}
-  .area-log [data-logfit="decision-log"]{flex:1 1 auto;max-height:none !important}
+  .area-log{align-self:start}
   .log-item{padding:10px 0;gap:12px}
   .log-title{font-size:14px}
   .log-grid{font-size:12px}
@@ -865,9 +865,10 @@ button{font-family:inherit;cursor:pointer}
   // Save confirmed dashboard records to LogFit data (same store Telegram uses), then refresh.
   function saveToLogFit(input, box, records) { var note = function (text) { var n = box.querySelector('.save-note') || box.appendChild(document.createElement('span')); n.className = 'save-note'; n.textContent = text; }; if (!records.length) { note('저장할 기록이 없어요. 계획 요청은 Telegram으로 보내주세요.'); return; } if (records.some(function (r) { return !isValidLogFitRecordDate(r.record_date) || r.date_certainty === 'uncertain'; })) { note('날짜를 확인할 수 없는 기록이 있어요. 날짜를 넣어 다시 입력해 주세요.'); return; } var text = input.value; fetch(bridge + '/api/dashboard-records', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, records: records }) }).then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); input.value = ''; box.style.display = 'none'; load(); }).catch(function () { note('저장하지 못했어요. LogFit 연결을 확인해 주세요.'); }); }
   function renderLogs(state) { var host = document.querySelector('[data-logfit="decision-log"]'); if (!host) return; var logs = uniqueEvents(state).slice(-8).reverse(); var html = logs.length ? logs.map(function (event) { var m = event.metadata || {}; var d = m.decision_log || {}; var rec = (m.records || [])[0]; var title = d.decision === 'record' && rec ? emoji(rec.exercise_type || rec.item, rec.type) + ' ' + (event.channel === 'dashboard' ? '대시보드 기록 저장' : rec.type === 'meal' ? '식사 기록 확인' : '운동 기록 확인') : d.decision === 'request' ? '🏃‍♀️ 운동 계획 생성 → 승인 대기' : d.decision === 'notification_merge' ? '🔔 05:30 알림 합침' : d.decision === 'body_stats' ? '⚖️ 신체 기록 확인' : d.decision === 'weather_alert' ? (m.status === 'executed' ? '🌤️ 05:30 날씨 알림 발송' : '🌧️ 날씨 알림 보류') : (m.message || d.decision || '코치 판단'); var toolResults = (m.steps || []).map(function (step) { return step.step + ':' + (step.status || 'unknown'); }).join(' · '); return '<div class="log-item"><div class="log-time">' + time(event.occurred_at) + '</div><div class="log-body"><div class="log-title">' + esc(title) + ' ' + chip(['executed','cancelled','rejected','skipped'].indexOf(m.status) >= 0 ? m.status : (d.status || m.status)) + '</div><div class="log-grid"><div><span class="k">입력</span><span class="v">' + esc((d.inputs && d.inputs.text) || m.message || '입력 기록') + '</span></div><div><span class="k">근거</span><span class="v">' + esc(d.reason || '근거 기록 없음') + '</span></div></div><div class="log-tools">도구: ' + esc((d.tools || []).join(' → ') || '도구 기록 없음') + '</div><div class="log-tools">도구 결과: ' + esc(toolResults || '결과 기록 없음') + '</div></div></div>'; }).join('') : '<div class="empty">오늘은 아직 판단 로그가 없어요.</div>'; if (host.dataset.html === html) { fitLogs(host); return; } var top = host.scrollTop; host.innerHTML = html; host.dataset.html = html; fitLogs(host); host.scrollTop = top; }
-  // Show the latest 3 decisions; older ones scroll inside the box.
   var boardMode = window.matchMedia ? window.matchMedia('(min-width:1100px) and (min-height:680px)') : null;
-  function fitLogs(host) { var items = host.querySelectorAll('.log-item'); if ((boardMode && boardMode.matches) || items.length <= 3) { host.style.maxHeight = ''; return; } host.style.maxHeight = (items[2].getBoundingClientRect().bottom - host.getBoundingClientRect().top + host.scrollTop) + 'px'; }
+  // Show the latest 3 decisions; older ones scroll inside the box. On a short desktop screen,
+  // shrink further so the whole dashboard still fits without page scroll.
+  function fitLogs(host) { var items = host.querySelectorAll('.log-item'); if (items.length <= 3) { host.style.maxHeight = ''; return; } var rect = host.getBoundingClientRect(); var height = items[2].getBoundingClientRect().bottom - rect.top + host.scrollTop; if (boardMode && boardMode.matches) { var room = window.innerHeight - (rect.top + window.scrollY) - 34; height = Math.min(height, Math.max(room, 180)); } host.style.maxHeight = Math.floor(height) + 'px'; }
   function refitLogs() { var host = document.querySelector('[data-logfit="decision-log"]'); if (host) fitLogs(host); }
   window.addEventListener('resize', refitLogs);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitLogs);
