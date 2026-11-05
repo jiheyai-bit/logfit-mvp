@@ -116,8 +116,9 @@ function json(res, status, body) {
 
 // Records the user confirmed in the dashboard input box, logged like a Telegram decision.
 function saveDashboardRecords(input) {
-  const records = Array.isArray(input && input.records) ? input.records : [];
-  if (!records.length) throw new Error('records are required');
+  // Only completed activity becomes a record; plans go through saveDashboardPlan.
+  const records = (Array.isArray(input && input.records) ? input.records : []).filter((record) => record && !['planned', 'draft', 'uncertain'].includes(record.completion));
+  if (!records.length) throw new Error('completed records are required');
   const state = readState();
   if (!Array.isArray(state.events)) state.events = [];
   const savedCount = saveConfirmedRecords(state, records, 'dashboard_confirmed', 'dashboard-record');
@@ -142,6 +143,49 @@ function saveDashboardRecords(input) {
   return { saved: savedCount, duplicate: savedCount === 0 };
 }
 
+// A plan the user confirmed in the dashboard input box. The user's click is the approval;
+// no reminder or cron job is registered here.
+function saveDashboardPlan(input) {
+  const plan = input && input.plan;
+  if (!plan || !/^\d{4}-\d{2}-\d{2}$/.test(String(plan.plan_date || '')) || !plan.activity_name) throw new Error('plan_date and activity_name are required');
+  const state = readState();
+  if (!Array.isArray(state.plans)) state.plans = [];
+  if (!Array.isArray(state.events)) state.events = [];
+  const date = plan.plan_date;
+  const time = plan.planned_start_at ? String(plan.planned_start_at).slice(11, 16) : null;
+  const rawText = String(input.text || plan.raw_text || '').slice(0, 1000);
+  const planId = `plan-${date}`;
+  let target = state.plans.find((item) => item.plan_id === planId);
+  if (!target) { target = { plan_id: planId, week_start: date, items: [], adjustments: [] }; state.plans.push(target); }
+  if (!Array.isArray(target.items)) target.items = [];
+  const duplicate = target.items.find((item) => item.raw_text === rawText && item.activity === plan.activity_name);
+  const at = new Date().toISOString();
+  let item = duplicate;
+  if (!duplicate) {
+    item = {
+      item_id: `plan-item-dashboard-${Date.now().toString(36)}`,
+      date, time, time_label: plan.time_label || null,
+      activity: plan.activity_name, distance_km: plan.distance_km ?? null, duration_min: plan.duration_min ?? null,
+      status: 'planned', source: 'dashboard_confirmed', raw_text: rawText, created_at: at, cron_job_id: null
+    };
+    target.items.push(item);
+  }
+  target.updated_at = at;
+  state.events.push({
+    event_id: `dashboard-plan-${Date.now().toString(36)}`,
+    schedule_id: 'dashboard-input',
+    event_type: 'decision_log',
+    channel: 'dashboard',
+    occurred_at: at,
+    metadata: {
+      kind: 'plan', status: 'executed', duplicate: Boolean(duplicate), plan_item: item,
+      decision_log: { at, decision: 'schedule', inputs: { channel: 'dashboard', text: rawText }, reason: duplicate ? 'duplicate_plan' : (time ? 'user_confirmed_plan' : 'user_confirmed_plan · 시작 시간 미정'), tools: ['classifyInput', 'parseLogFitPlanIntent'], status: 'executed' }
+    }
+  });
+  writeState(state);
+  return { saved: !duplicate, duplicate: Boolean(duplicate), item };
+}
+
 function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
   const server = http.createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
@@ -153,13 +197,13 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
       const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
       return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
     }
-    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/dashboard-plans', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
     let body = '';
     req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
     req.on('end', () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
         if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }
@@ -171,4 +215,4 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
 
 if (require.main === module) startServer();
 
-module.exports = { readState, writeState, upsertSchedule, appendEvent, saveDashboardRecords, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };
+module.exports = { readState, writeState, upsertSchedule, appendEvent, saveDashboardRecords, saveDashboardPlan, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };

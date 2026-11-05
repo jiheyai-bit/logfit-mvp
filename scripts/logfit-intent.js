@@ -24,7 +24,7 @@ function hasRecordLanguage(text) {
 }
 
 function hasScheduleLanguage(text) {
-  return /(?:할\s*거야|할\s*예정|할\s*계획|운동하러\s*갈|뛸\s*거야)/.test(text) && !/(계획\s*(세워|짜)|추천|정해|알려|잡아)/.test(text);
+  return /(?:할\s*거야|할\s*예정|할\s*계획|하러\s*갈|갈\s*거야|뛸\s*거야|계획은|계획이야|예정이야)/.test(text) && !/(계획\s*(세워|짜)|추천|정해|알려|잡아)/.test(text);
 }
 
 function hasRequestLanguage(text) {
