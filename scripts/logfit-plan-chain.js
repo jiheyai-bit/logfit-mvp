@@ -28,9 +28,9 @@ function recentActivityCounts(records) {
   (Array.isArray(records) ? records : []).forEach((record) => {
     if (record.completion && record.completion !== 'completed') return;
     const value = String(record.exercise_type || record.activity_name || '');
-    if (/러닝|조깅|달리|유산소/.test(value)) counts.러닝 += 1;
-    else if (/요가/.test(value)) counts.요가 += 1;
-    else if (/근력/.test(value)) counts.근력운동 += 1;
+    if (/요가|yoga|필라테스|pilates/i.test(value)) counts.요가 += 1;
+    else if (/러닝|조깅|달리|유산소|running|jogging|\brun\b/i.test(value)) counts.러닝 += 1;
+    else if (/근력|웨이트|strength|weight/i.test(value)) counts.근력운동 += 1;
   });
   return counts;
 }

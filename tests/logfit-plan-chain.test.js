@@ -94,3 +94,15 @@ console.log('PASS plan chain options, numeric evidence, fallbacks, and notificat
   assert.match(failed.suggestion.reason, /기본 슬롯/);
   console.log('PASS plan chain executes steps and falls back on calendar/weather failure');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+// English activity names count toward the right category.
+{
+  const { recentActivityCounts } = require('../scripts/logfit-plan-chain');
+  const counts = recentActivityCounts([
+    { exercise_type: 'animal flow yoga', completion: 'completed' },
+    { exercise_type: 'running', completion: 'completed' },
+    { exercise_type: '하체 근력운동', completion: 'completed' }
+  ]);
+  require('assert').deepStrictEqual(counts, { 러닝: 1, 요가: 1, 근력운동: 1 });
+  console.log('PASS English activity names in recent counts');
+}
