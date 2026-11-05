@@ -6,7 +6,7 @@ const { appendEvent, readState, writeState } = require('./logfit-bridge');
 const LATITUDE = Number(process.env.LOGFIT_LATITUDE || 37.5283);
 const LONGITUDE = Number(process.env.LOGFIT_LONGITUDE || 126.9349);
 const LOCATION = process.env.LOGFIT_LOCATION || '한강 여의도 인근';
-const MIN_TEMPERATURE_C = Number(process.env.LOGFIT_MIN_TEMPERATURE_C || 5);
+const MIN_TEMPERATURE_C = Number(process.env.LOGFIT_MIN_TEMPERATURE_C || 0);
 const MAX_TEMPERATURE_C = Number(process.env.LOGFIT_MAX_TEMPERATURE_C || 25);
 const MAX_PRECIPITATION_PROBABILITY = Number(process.env.LOGFIT_MAX_PRECIPITATION_PROBABILITY || 30);
 const MAX_WIND_SPEED_KMH = Number(process.env.LOGFIT_MAX_WIND_SPEED_KMH || 25);
@@ -38,6 +38,31 @@ function shouldSendWeatherAlert(state, forecast) {
   }));
 }
 
+// Dashboard decision log entry for each weather check, sent or held.
+function weatherDecisionEvent(forecast, sent, now = new Date()) {
+  const decision = evaluateForecast(forecast);
+  const summary = `기온 ${forecast.temperature_c}℃ · 강수확률 ${forecast.precipitation_probability}% · 바람 ${forecast.wind_speed_kmh}km/h · 구름량 ${forecast.cloud_cover_percent}%`;
+  return {
+    event_id: `weather-decision-${forecast.forecast_at}`,
+    schedule_id: ROUTINE_ID,
+    event_type: 'decision_log',
+    occurred_at: now.toISOString(),
+    metadata: {
+      kind: 'weather_alert',
+      status: sent ? 'executed' : 'skipped',
+      message: sent ? '05:30 날씨 알림을 Telegram으로 보냈어요.' : '날씨 조건이 맞지 않아 알림을 보내지 않았어요.',
+      decision_log: {
+        at: now.toISOString(),
+        decision: 'weather_alert',
+        inputs: { text: `${forecast.location || LOCATION} ${String(forecast.forecast_at || '').slice(11, 16)} 예보` },
+        reason: decision.suitable ? `${summary} → 러닝 조건 충족` : `${summary} → ${decision.reasons.join(', ')}`,
+        tools: ['open_meteo_forecast', 'evaluateForecast', sent ? 'telegram_cron_delivery' : 'skip_delivery'],
+        status: sent ? 'executed' : 'skipped'
+      }
+    }
+  };
+}
+
 function mergeApprovedPlansIntoState(state, forecast, cronJobId = process.env.LOGFIT_WEATHER_CRON_JOB_ID || '360294886eb8') {
   const date = String(forecast.forecast_at || '').slice(0, 10);
   const plans = Array.isArray(state.plans) ? state.plans : [];
@@ -67,7 +92,7 @@ function renderAlert(forecast) {
       '',
       '컨디션이 괜찮다면 실내 근력운동이나 요가를 해보세요.',
       '한강 5km 러닝은 날씨가 더 좋아지는 날로 미뤄도 괜찮아요.'
-    ].join('\\n');
+    ].join('\n');
   }
   return [
     '오늘 한강 5km 러닝 조건이 좋아요.',
@@ -120,8 +145,9 @@ async function main() {
     if (message) {
       writeState(state);
       appendEvent({ schedule_id: ROUTINE_ID, event_type: 'weather_alert_sent', occurred_at: new Date().toISOString(), metadata: { forecast, merged_plan_item_ids: merged.map((item) => item.item_id) } });
-      process.stdout.write(message + '\n');
     }
+    appendEvent(weatherDecisionEvent(forecast, Boolean(message)));
+    if (message) process.stdout.write(message + '\n');
   } catch (error) {
     process.stderr.write(`[LogFit weather alert skipped] ${error.message}\n`);
   }
@@ -129,4 +155,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { evaluateForecast, renderAlert, renderAlertWithPlans, shouldSendWeatherAlert, mergeApprovedPlansIntoState, fetchForecast, kstHourKey };
+module.exports = { evaluateForecast, renderAlert, renderAlertWithPlans, shouldSendWeatherAlert, weatherDecisionEvent, mergeApprovedPlansIntoState, fetchForecast, kstHourKey };

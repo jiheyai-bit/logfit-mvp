@@ -32,9 +32,8 @@ function updateEvent(state, index, metadata) {
   events[index] = { ...events[index], metadata: { ...events[index].metadata, ...metadata } };
 }
 
-function handleSuggestionResponse(reply, state, now, options) {
+function handleSuggestionResponse(reply, state, pending, now, options) {
   const choice = normalizeResponse(reply);
-  const pending = latestPending(state);
   const event = pending.event;
   const metadata = event.metadata;
   const suggestion = metadata.suggestion;
@@ -127,6 +126,8 @@ function handleTelegramResponse(reply, inputState = {}, now = new Date(), option
   const pending = targetId
     ? pendingList.find(({ event }) => String(event.event_id || event.metadata && event.metadata.pending_id || '') === targetId)
     : pendingList.length === 1 ? pendingList[0] : latestPending(state, chatId);
+  // A new message (not a reply to a pending item) must reach the normal router even when several items wait.
+  if (pendingList.length > 1 && !targetId && normalizeResponse(reply).kind === 'other') return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
   if (pendingList.length > 1 && !targetId) return { status: 'needs_target', state, message: '대기 중인 작업이 여러 개 있어요. 승인·저장·취소할 작업을 지정해 주세요.' };
   if (targetId && !pending) return { status: 'no_pending', state, message: '지정한 대기 작업을 찾지 못했어요.' };
   if (!pending) {
@@ -136,7 +137,7 @@ function handleTelegramResponse(reply, inputState = {}, now = new Date(), option
     return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
   }
   const metadata = pending.event.metadata || {};
-  if (metadata.suggestion) return handleSuggestionResponse(reply, state, now, options);
+  if (metadata.suggestion) return handleSuggestionResponse(reply, state, pending, now, options);
   if (metadata.kind === 'body_stats') return handleBodyStatsResponse(reply, state, pending);
   if (metadata.kind === 'record') return handleRecordResponse(reply, state, pending, now);
   return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };

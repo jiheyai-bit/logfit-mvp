@@ -46,7 +46,29 @@ assert.strictEqual(rightConversation.status, 'saved');
 assert.strictEqual(rightConversation.state.records.length, 1);
 assert.strictEqual(rightConversation.state.records[0].raw_text, '오늘 요가 30분 했어');
 
-const noPendingApproval = handleTelegramResponse('승인', { events: [], records: [] }, new Date('2026-11-05T01:00:00Z'));
+function pendingSuggestion(id, chatId, activity) {
+  return { event_id: id, event_type: 'decision_log', metadata: { chat_id: chatId, status: 'awaiting_user_approval', suggestion: { response: 'none', created_at: '2026-11-05T00:00:00Z', options: [{ date: '2026-11-07', time: '07:00', activity, duration_min: 30 }] } } };
+}
+const suggestionState = { events: [pendingSuggestion('sug-a', 'chat-a', '러닝'), pendingSuggestion('sug-b', 'chat-b', '요가')] };
+const approveA = handleTelegramResponse('승인', suggestionState, new Date('2026-11-05T01:00:00Z'), { chat_id: 'chat-a' });
+assert.strictEqual(approveA.status, 'accepted');
+assert.strictEqual(approveA.state.events[0].metadata.suggestion.response, 'accepted');
+assert.strictEqual(approveA.state.events[1].metadata.suggestion.response, 'none');
+
+const mixedState = { events: [pendingSuggestion('sug-a', 'chat-a', '러닝'), chatBPending] };
+const approveMixed = handleTelegramResponse('승인', mixedState, new Date('2026-11-05T01:00:00Z'), { chat_id: 'chat-a' });
+assert.strictEqual(approveMixed.status, 'accepted');
+
+const targetedState = { events: [pendingSuggestion('sug-1', 'chat-c', '러닝'), pendingSuggestion('sug-2', 'chat-c', '요가')] };
+const targeted = handleTelegramResponse('승인', targetedState, new Date('2026-11-05T01:00:00Z'), { chat_id: 'chat-c', pending_id: 'sug-1' });
+assert.strictEqual(targeted.status, 'accepted');
+assert.strictEqual(targeted.state.events[0].metadata.suggestion.response, 'accepted');
+assert.strictEqual(targeted.state.events[1].metadata.suggestion.response, 'none');
+
+const newMessageWhilePending = handleTelegramResponse('오늘 러닝 5km 했어', twoPending, new Date('2026-11-05T01:00:00Z'));
+assert.strictEqual(newMessageWhilePending.status, 'no_pending');
+
+const noPendingApproval =handleTelegramResponse('승인', { events: [], records: [] }, new Date('2026-11-05T01:00:00Z'));
 assert.strictEqual(noPendingApproval.status, 'no_pending');
 
 const cancelled = { events: [{ ...pendingRecord('cancelled-1', '오늘 러닝 3km 했어'), metadata: { ...pendingRecord('cancelled-1', '').metadata, status: 'cancelled' } }], records: [] };
