@@ -68,7 +68,12 @@ assert.strictEqual(targeted.state.events[1].metadata.suggestion.response, 'none'
 const newMessageWhilePending = handleTelegramResponse('오늘 러닝 5km 했어', twoPending, new Date('2026-11-05T01:00:00Z'));
 assert.strictEqual(newMessageWhilePending.status, 'no_pending');
 
-const noPendingApproval =handleTelegramResponse('승인', { events: [], records: [] }, new Date('2026-11-05T01:00:00Z'));
+const onePending = { events: [pendingRecord('record-old', '3km 달리기 성공')], records: [] };
+const newRecordWhileOnePending = handleTelegramResponse('11월 5일 오후 8시30분 animal flow yoga 50분', onePending, new Date('2026-11-05T01:00:00Z'));
+assert.strictEqual(newRecordWhileOnePending.status, 'no_pending');
+assert.strictEqual(newRecordWhileOnePending.state.records.length, 0);
+
+const noPendingApproval = handleTelegramResponse('승인', { events: [], records: [] }, new Date('2026-11-05T01:00:00Z'));
 assert.strictEqual(noPendingApproval.status, 'no_pending');
 
 const cancelled = { events: [{ ...pendingRecord('cancelled-1', '오늘 러닝 3km 했어'), metadata: { ...pendingRecord('cancelled-1', '').metadata, status: 'cancelled' } }], records: [] };
@@ -91,3 +96,14 @@ assert.strictEqual(shouldSendWeatherAlert(sentForecast, forecast), false);
 
 fs.rmSync(runtimeDir, { recursive: true, force: true });
 console.log('PASS P0 pending-target, late-response, and followup-stop guards');
+
+// One sentence with a workout and a meal must save both records, and saving again must save none.
+const { routeTelegramMessage } = require('../scripts/logfit-telegram-router');
+const mixed = routeTelegramMessage('11월 5일 오후 8시30분 animal flow yoga 50분, 점심은 봉골레 파스타', new Date('2026-11-06T03:00:00+09:00'));
+const sentenceState = { events: [{ event_id: 'mixed-1', metadata: { kind: 'record', status: 'awaiting_confirmation', chat_id: 'c', records: mixed.records } }], records: [] };
+const mixedSaved = handleTelegramResponse('저장', sentenceState, new Date('2026-11-06T03:00:00+09:00'), { chat_id: 'c' });
+assert.strictEqual(mixedSaved.status, 'saved');
+assert.deepStrictEqual(mixedSaved.state.records.map((r) => r.type).sort(), ['exercise', 'meal']);
+const { saveConfirmedRecords } = require('../scripts/logfit-response');
+assert.strictEqual(saveConfirmedRecords(mixedSaved.state, mixed.records, 'dashboard_confirmed'), 0);
+console.log('PASS multi-record sentence saves every record once');

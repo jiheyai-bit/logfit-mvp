@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { getCalendarWindows } = require('./logfit-calendar');
-const { handleTelegramResponse } = require('./logfit-response');
+const { handleTelegramResponse, saveConfirmedRecords } = require('./logfit-response');
 
 const runtimeDir = process.env.LOGFIT_RUNTIME_DIR || path.join(process.cwd(), '.logfit-runtime');
 const statePath = path.join(runtimeDir, 'state.json');
@@ -114,9 +114,38 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Records the user confirmed in the dashboard input box, logged like a Telegram decision.
+function saveDashboardRecords(input) {
+  const records = Array.isArray(input && input.records) ? input.records : [];
+  if (!records.length) throw new Error('records are required');
+  const state = readState();
+  if (!Array.isArray(state.events)) state.events = [];
+  const savedCount = saveConfirmedRecords(state, records, 'dashboard_confirmed', 'dashboard-record');
+  const at = new Date().toISOString();
+  const text = String(input.text || records[0].raw_text || '').slice(0, 1000);
+  state.events.push({
+    event_id: `dashboard-${Date.now().toString(36)}`,
+    schedule_id: 'dashboard-input',
+    event_type: 'decision_log',
+    channel: 'dashboard',
+    occurred_at: at,
+    metadata: {
+      kind: 'record',
+      status: 'executed',
+      confirmation: 'saved',
+      duplicate: savedCount === 0,
+      records,
+      decision_log: { at, decision: 'record', inputs: { channel: 'dashboard', text }, reason: savedCount ? 'dashboard_confirmed' : 'duplicate_record', tools: ['classifyInput', 'parseLogFitSentence'], status: 'executed' }
+    }
+  });
+  writeState(state);
+  return { saved: savedCount, duplicate: savedCount === 0 };
+}
+
 function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
   const server = http.createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' }); return res.end(); }
     const requestUrl = new URL(req.url, 'http://127.0.0.1');
     if (req.method === 'GET' && requestUrl.pathname === '/health') return json(res, 200, { ok: true, runtime_dir: runtimeDir });
     if (req.method === 'GET' && requestUrl.pathname === '/api/state') return json(res, 200, readState());
@@ -124,13 +153,13 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
       const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
       return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
     }
-    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
     let body = '';
     req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
     req.on('end', () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
         if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }
@@ -142,4 +171,4 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
 
 if (require.main === module) startServer();
 
-module.exports = { readState, writeState, upsertSchedule, appendEvent, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };
+module.exports = { readState, writeState, upsertSchedule, appendEvent, saveDashboardRecords, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };

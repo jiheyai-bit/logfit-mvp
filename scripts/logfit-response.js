@@ -79,19 +79,27 @@ function handleSuggestionResponse(reply, state, pending, now, options) {
   return { status: 'accepted', state, message: `${emoji} ${option.date.slice(5).replace('-', '월 ')}일 ${option.time} ${option.activity}으로 정했어요. ${merge.merged ? '05:30' : option.time}에 알려드릴게요.`, merged: merge.merged };
 }
 
+// One sentence can hold several records (e.g. a workout and a meal), so the sentence alone is not the identity.
+function recordKey(record) {
+  return [record.record_date, record.type || 'exercise', String(record.exercise_type || record.item || '').trim(), record.raw_text].join('|');
+}
+
+function saveConfirmedRecords(state, records, source, idPrefix = 'telegram-record') {
+  if (!Array.isArray(state.records)) state.records = [];
+  let savedCount = 0;
+  (records || []).forEach((record, index) => {
+    if (!record || !record.record_date) return;
+    if (state.records.some((item) => recordKey(item) === recordKey(record))) return;
+    state.records.push({ ...record, id: record.id || `${idPrefix}-${Date.now()}-${index}`, completion: record.completion || 'completed', source });
+    savedCount += 1;
+  });
+  return savedCount;
+}
+
 function handleRecordResponse(reply, state, pending, now) {
   const choice = normalizeResponse(reply);
   if (choice.kind === 'save') {
-    const records = pending.event.metadata.records || [];
-    if (!Array.isArray(state.records)) state.records = [];
-    let savedCount = 0;
-    records.forEach((record, index) => {
-      const duplicate = state.records.some((item) => item.raw_text === record.raw_text && item.record_date === record.record_date);
-      if (!duplicate) {
-        state.records.push({ ...record, id: record.id || `telegram-record-${Date.now()}-${index}`, completion: record.completion || 'completed', source: 'telegram_confirmed' });
-        savedCount += 1;
-      }
-    });
+    const savedCount = saveConfirmedRecords(state, pending.event.metadata.records || [], 'telegram_confirmed');
     updateEvent(state, pending.index, { status: 'executed', confirmation: 'saved', duplicate: savedCount === 0 });
     if (savedCount === 0) return { status: 'duplicate', state, message: '이미 저장된 기록이에요.' };
     return { status: 'saved', state, message: `확인한 기록 ${savedCount}건을 저장했어요.` };
@@ -126,8 +134,8 @@ function handleTelegramResponse(reply, inputState = {}, now = new Date(), option
   const pending = targetId
     ? pendingList.find(({ event }) => String(event.event_id || event.metadata && event.metadata.pending_id || '') === targetId)
     : pendingList.length === 1 ? pendingList[0] : latestPending(state, chatId);
-  // A new message (not a reply to a pending item) must reach the normal router even when several items wait.
-  if (pendingList.length > 1 && !targetId && normalizeResponse(reply).kind === 'other') return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
+  // A new message (not 저장/승인/취소 etc.) must reach the normal router even while items wait.
+  if (!targetId && normalizeResponse(reply).kind === 'other') return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
   if (pendingList.length > 1 && !targetId) return { status: 'needs_target', state, message: '대기 중인 작업이 여러 개 있어요. 승인·저장·취소할 작업을 지정해 주세요.' };
   if (targetId && !pending) return { status: 'no_pending', state, message: '지정한 대기 작업을 찾지 못했어요.' };
   if (!pending) {
@@ -143,4 +151,4 @@ function handleTelegramResponse(reply, inputState = {}, now = new Date(), option
   return { status: 'no_pending', state, message: '지금 응답할 제안이 없어요.' };
 }
 
-module.exports = { normalizeResponse, handleTelegramResponse };
+module.exports = { normalizeResponse, handleTelegramResponse, saveConfirmedRecords };
