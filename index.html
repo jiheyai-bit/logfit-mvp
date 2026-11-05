@@ -165,14 +165,13 @@ button{font-family:inherit;cursor:pointer}
   .ask input{font-size:16px}
   .ask .mic{width:36px;height:36px}
   .board{flex:1 1 auto;min-height:0;display:grid;gap:12px;
-    grid-template-columns:minmax(0,1.3fr) minmax(0,1.25fr) minmax(0,.95fr);
-    grid-template-rows:auto 1fr;align-items:stretch;
-    grid-template-areas:"log week next" "log replies next"}
+    grid-template-columns:minmax(0,7fr) minmax(0,3fr);
+    grid-template-rows:auto auto;align-items:stretch;
+    grid-template-areas:"log next" "week replies"}
   .area-log{grid-area:log}.area-week{grid-area:week}.area-next{grid-area:next}.area-replies{grid-area:replies}
   .card{padding:14px 20px;gap:10px;border-radius:20px;min-height:0}
   .card h2{font-size:18px}
   .card .sub{margin-top:2px;font-size:12px}
-  .area-log{align-self:start}
   .log-item{padding:10px 0;gap:12px}
   .log-title{font-size:14px}
   .log-grid{font-size:12px}
@@ -187,11 +186,14 @@ button{font-family:inherit;cursor:pointer}
   .bar .n{flex:0 0 auto}
   .bar .l{flex:0 0 auto;font-size:11px}
   .bar .track{height:8px}
-  .next{padding:20px 22px;border-radius:20px;gap:14px;min-height:0;overflow:auto}
+  .next{padding:16px 20px;border-radius:20px;gap:12px;min-height:0;overflow:auto}
   .next h2{font-size:20px}
   .next-lines{font-size:13px}
-  .next .stat{padding:10px 14px}
-  .next .stat .v{font-size:19px}
+  .next .stat{padding:7px 14px;border-radius:10px}
+  .next .stat .v{font-size:17px}
+  .next .body-stats{gap:6px}
+  .next .next-body{padding-top:12px;gap:8px}
+  .next .next-top{gap:10px}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   .tile{padding:6px 10px;border-radius:10px}
   .tile .k{font-size:11px}
@@ -251,7 +253,7 @@ button{font-family:inherit;cursor:pointer}
     </div>
   </form>
 
-  <!-- 한 화면 보드: 판단 로그 | 주간 / 제안과 응답+학습된 선호 | 제안+신체 -->
+  <!-- 한 화면 보드 (7:3): 판단 로그 | 제안+신체 / 이번 주 계획 vs 실제 | 제안과 응답+학습된 선호 -->
   <main class="board">
     <section class="card area-log">
       <div class="card-head">
@@ -260,6 +262,14 @@ button{font-family:inherit;cursor:pointer}
       </div>
       <div data-logfit="decision-log"><div class="empty">판단 로그를 불러오는 중이에요.</div></div>
     </section>
+
+    <aside class="next area-next">
+      <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
+      <div class="next-body">
+        <div class="next-body-head"><span>나의 변화</span><span class="hint">최근 신체 기록</span></div>
+        <div class="body-stats" data-logfit="body-stats"></div>
+      </div>
+    </aside>
 
     <section class="card area-week">
       <div class="card-head">
@@ -277,13 +287,6 @@ button{font-family:inherit;cursor:pointer}
       <div class="balance" data-logfit="balance"></div>
     </section>
 
-    <aside class="next area-next">
-      <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
-      <div class="next-body">
-        <div class="next-body-head"><span>나의 변화</span><span class="hint">최근 신체 기록</span></div>
-        <div class="body-stats" data-logfit="body-stats"></div>
-      </div>
-    </aside>
 
     <section class="card area-replies">
       <div class="card-head">
@@ -868,7 +871,7 @@ button{font-family:inherit;cursor:pointer}
   var boardMode = window.matchMedia ? window.matchMedia('(min-width:1100px) and (min-height:680px)') : null;
   // Show the latest 3 decisions; older ones scroll inside the box. On a short desktop screen,
   // shrink further so the whole dashboard still fits without page scroll.
-  function fitLogs(host) { var items = host.querySelectorAll('.log-item'); if (items.length <= 3) { host.style.maxHeight = ''; return; } var rect = host.getBoundingClientRect(); var height = items[2].getBoundingClientRect().bottom - rect.top + host.scrollTop; if (boardMode && boardMode.matches) { var room = window.innerHeight - (rect.top + window.scrollY) - 34; height = Math.min(height, Math.max(room, 180)); } host.style.maxHeight = Math.floor(height) + 'px'; }
+  function fitLogs(host) { var items = host.querySelectorAll('.log-item'); if (items.length <= 3) { host.style.maxHeight = ''; return; } var rect = host.getBoundingClientRect(); var height = items[2].getBoundingClientRect().bottom - rect.top + host.scrollTop; host.style.maxHeight = Math.floor(height) + 'px'; if (boardMode && boardMode.matches) { var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) host.style.maxHeight = Math.max(180, Math.floor(height - over)) + 'px'; } }
   function refitLogs() { var host = document.querySelector('[data-logfit="decision-log"]'); if (host) fitLogs(host); }
   window.addEventListener('resize', refitLogs);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitLogs);
