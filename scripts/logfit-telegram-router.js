@@ -5,6 +5,7 @@ const vm = require('vm');
 const { classifyInput, buildRecordConfirmation } = require('./logfit-intent');
 const { parseBodyStatsMessage, formatBodyStatsConfirmation } = require('./logfit-body-stats');
 const { buildPlanSuggestion, formatPlanSuggestionMessage } = require('./logfit-plan-chain');
+const { parsePaceSecPerKm } = require('./logfit-pace');
 
 let parserContext;
 function getParserContext() {
@@ -22,14 +23,13 @@ function getParserContext() {
 function enrichTelegramRecords(records, text) {
   const source = String(text || '');
   const distanceMatch = source.match(/(\d+(?:\.\d+)?)\s*km/i);
-  const paceMatch = source.match(/(?:평균\s*)?(?:1\s*km\s*)?(\d+)\s*(?:분\s*(?:(\d+)\s*초)?|:\s*(\d{1,2}))/);
   const distance = distanceMatch ? Number(distanceMatch[1]) : null;
-  const pace = paceMatch ? Number(paceMatch[1]) * 60 + Number(paceMatch[2] || paceMatch[3] || 0) : null;
+  const pace = parsePaceSecPerKm(source);
   return records.map((record) => {
     if (record.type !== 'exercise' || !/(러닝|달리기|달렸|조깅|km)/i.test(source)) return record;
     const updated = { ...record, exercise_type: '러닝', activity_name: '러닝' };
     if (distance != null) updated.distance_km = distance;
-    if (pace != null) { updated.pace_sec_per_km = pace; updated.duration_min = distance != null ? distance * pace / 60 : updated.duration_min; }
+    if (pace != null) { updated.pace_sec_per_km = pace; updated.duration_min = distance != null ? Math.round(distance * pace / 60 * 10) / 10 : updated.duration_min; }
     return updated;
   });
 }
