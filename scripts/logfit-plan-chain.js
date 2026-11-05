@@ -11,12 +11,16 @@ function asDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatEvidence(forecast, window) {
-  const weather = forecast
+function formatEvidence(forecast, window, calendarConnected = true) {
+  const weather = forecast && Number.isFinite(Number(forecast.temperature_c)) && Number.isFinite(Number(forecast.precipitation_probability)) && Number.isFinite(Number(forecast.wind_speed_kmh))
     ? `${forecast.forecast_at ? String(forecast.forecast_at).slice(11, 16) : window.start} 기온 ${forecast.temperature_c}℃ · 강수 ${forecast.precipitation_probability}% · 바람 ${forecast.wind_speed_kmh}km/h`
     : '날씨 정보 없음';
-  const calendar = window ? `${window.start}~${window.end} 비어 있음` : '기본 슬롯';
+  const calendar = !calendarConnected ? '캘린더 확인 실패 · 기본 슬롯' : window ? `${window.start}~${window.end} 비어 있음` : '기본 슬롯';
   return `${calendar} · ${weather}`;
+}
+
+function hasSafetyConcern(inputText) {
+  return /(통증|아파|부상|다쳤|다침|심한\s*피로|너무\s*피곤|몸살|어지러|어지럽)/i.test(String(inputText || ''));
 }
 
 function recentActivityCounts(records) {
@@ -49,9 +53,22 @@ function buildPlanSuggestion(context = {}) {
   const forecast = context.forecast;
   const windows = calendar && Array.isArray(calendar.windows) && calendar.windows.length ? calendar.windows : [{ start: '06:00', end: '06:30' }, { start: '07:30', end: '08:00' }];
   const selectedWindows = windows.slice().sort((a, b) => (a.start === '06:00' ? -1 : b.start === '06:00' ? 1 : a.start.localeCompare(b.start)));
-  const counts = recentActivityCounts(context.recentRecords);
+  const recentRecords = Array.isArray(context.recentRecords) ? context.recentRecords : [];
+  const counts = recentActivityCounts(recentRecords);
+  const safetyConcern = hasSafetyConcern(context.inputText || context.user_input);
+  if (safetyConcern) {
+    return {
+      kind: 'plan',
+      status: 'needs_user_check',
+      personalization: 'blocked_for_safety',
+      created_at: new Date().toISOString(),
+      reason: '통증·부상·심한 피로가 언급되어 고강도 운동 추천을 보류합니다. 의학적 판단이 아니므로 상태를 먼저 확인해 주세요.',
+      options: [], response: 'none', responded_at: null, response_sec: null, executed_action: null
+    };
+  }
   const preferred = ACTIVITIES.slice().sort((a, b) => counts[a.activity] - counts[b.activity])[0];
-  const weatherBad = forecast && (forecast.temperature_c < 5 || forecast.temperature_c > 25 || forecast.precipitation_probability > 30 || forecast.wind_speed_kmh > 25 || forecast.precipitation_mm > 0 || forecast.snowfall_cm > 0);
+  const weatherAvailable = forecast && Number.isFinite(Number(forecast.temperature_c)) && Number.isFinite(Number(forecast.precipitation_probability)) && Number.isFinite(Number(forecast.wind_speed_kmh));
+  const weatherBad = weatherAvailable && (forecast.temperature_c < 5 || forecast.temperature_c > 25 || forecast.precipitation_probability > 30 || forecast.wind_speed_kmh > 25 || forecast.precipitation_mm > 0 || forecast.snowfall_cm > 0);
   const primary = weatherBad && preferred.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : preferred;
   const primaryWindow = selectedWindows[0];
   const alternative = primary.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : { activity: '러닝', body_part: null, indoor: false, emoji: '🏃‍♀️' };
@@ -64,12 +81,15 @@ function buildPlanSuggestion(context = {}) {
     duration_min: 30,
     indoor: item.indoor
   }));
-  const reasonParts = [formatEvidence(forecast, primaryWindow), `최근 7일 횟수 · 러닝 ${counts.러닝}회 · 요가 ${counts.요가}회 · 근력운동 ${counts.근력운동}회`];
+  const reasonParts = [formatEvidence(forecast, primaryWindow, Boolean(calendar && calendar.connected !== false)), `최근 7일 횟수 · 러닝 ${counts.러닝}회 · 요가 ${counts.요가}회 · 근력운동 ${counts.근력운동}회`];
   if (!calendar || !calendar.connected) reasonParts.push('캘린더를 확인하지 못해 기본 슬롯을 사용');
-  if (!forecast) reasonParts.push('날씨 정보 없음으로 야외 계획을 유지');
-  if (primary.activity === '근력운동' && avoidRecentStrengthPart(primary.body_part, context.recentRecords, `${date}T${primaryWindow.start}:00+09:00`)) reasonParts.push('최근 48시간 같은 부위 회피');
+  if (!weatherAvailable) reasonParts.push('날씨 정보 없음으로 야외 계획을 유지');
+  if (recentRecords.length < 3) reasonParts.push('최근 운동 기록 부족으로 개인화 추천에 한계');
+  if (primary.activity === '근력운동' && avoidRecentStrengthPart(primary.body_part, recentRecords, `${date}T${primaryWindow.start}:00+09:00`)) reasonParts.push('최근 48시간 같은 부위 회피');
   return {
     kind: 'plan',
+    status: 'awaiting_user_approval',
+    personalization: recentRecords.length < 3 ? 'limited_data' : 'based_on_recent_records',
     created_at: new Date().toISOString(),
     reason: reasonParts.join(' · '),
     options,
@@ -131,4 +151,4 @@ function formatPlanSuggestionMessage(suggestion) {
   return ['내일 운동 계획을 제안해요.', '', options, '', `근거: ${suggestion.reason}`, '', '어떻게 할까요?', '[1안 승인] [대안 선택] [거절]'].join('\n');
 }
 
-module.exports = { buildPlanSuggestion, runPlanChain, formatEvidence, formatPlanSuggestionMessage, avoidRecentStrengthPart, mergeNotification, recentActivityCounts, approveSuggestion, expireUnansweredSuggestions };
+module.exports = { buildPlanSuggestion, runPlanChain, formatEvidence, formatPlanSuggestionMessage, avoidRecentStrengthPart, mergeNotification, recentActivityCounts, approveSuggestion, expireUnansweredSuggestions, hasSafetyConcern };

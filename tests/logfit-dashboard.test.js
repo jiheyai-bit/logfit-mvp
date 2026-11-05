@@ -10,5 +10,9 @@ assert.match(html, /다음 제안/);
 assert.match(html, /data-logfit="suggestion-stats"/);
 assert.match(html, /data-logfit="memory-rules"/);
 assert.match(html, /data-logfit="body-stats"/);
+assert.match(html, /LogFit 데이터 연결 확인 중/);
+assert.match(html, /도구 결과/);
+assert.match(html, /미수행/);
+assert.match(html, /데이터 출처/);
 
 console.log('PASS coach-agent dashboard structure');

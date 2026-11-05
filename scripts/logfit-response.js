@@ -4,7 +4,7 @@ const { mergeNotification } = require('./logfit-plan-chain');
 
 function normalizeResponse(text) {
   const value = String(text || '').trim();
-  if (/^1안\s*(승인|선택)|^1\s*안\s*(승인|선택)/.test(value)) return { kind: 'approve', index: 0 };
+  if (/^1안\s*(승인|선택)|^1\s*안\s*(승인|선택)|^승인$/.test(value)) return { kind: 'approve', index: 0 };
   if (/^대안\s*(선택|승인)|^2안\s*(선택|승인)/.test(value)) return { kind: 'approve', index: 1 };
   if (/^거절|^싫어|^취소해/.test(value)) return { kind: 'reject' };
   if (/^저장|^확인|^응/.test(value)) return { kind: 'save' };
@@ -13,12 +13,17 @@ function normalizeResponse(text) {
   return { kind: 'other' };
 }
 
-function latestPending(state) {
+function latestPending(state, chatId = null) {
+  return pendingItems(state, chatId).at(-1) || null;
+}
+
+function pendingItems(state, chatId = null) {
   const events = Array.isArray(state && state.events) ? state.events : [];
-  return events.map((event, index) => ({ event, index })).reverse().find(({ event }) => {
+  return events.map((event, index) => ({ event, index })).filter(({ event }) => {
     const metadata = event && event.metadata || {};
     const suggestion = metadata.suggestion;
-    return (metadata.status === 'awaiting_user_approval' && suggestion && suggestion.response === 'none') || metadata.status === 'awaiting_confirmation';
+    if (chatId && String(metadata.chat_id || '') !== String(chatId)) return false;
+    return (metadata.status === 'awaiting_user_approval' && suggestion && suggestion.response === 'none') || (metadata.status === 'awaiting_confirmation' && metadata.kind !== 'cancelled');
   });
 }
 
@@ -116,7 +121,14 @@ function handleBodyStatsResponse(reply, state, pending) {
 function handleTelegramResponse(reply, inputState = {}, now = new Date(), options = {}) {
   const state = JSON.parse(JSON.stringify(inputState || {}));
   if (!Array.isArray(state.events)) state.events = [];
-  const pending = latestPending(state);
+  const chatId = options && options.chat_id ? String(options.chat_id) : null;
+  const pendingList = pendingItems(state, chatId);
+  const targetId = options && options.pending_id ? String(options.pending_id) : null;
+  const pending = targetId
+    ? pendingList.find(({ event }) => String(event.event_id || event.metadata && event.metadata.pending_id || '') === targetId)
+    : pendingList.length === 1 ? pendingList[0] : latestPending(state, chatId);
+  if (pendingList.length > 1 && !targetId) return { status: 'needs_target', state, message: '대기 중인 작업이 여러 개 있어요. 승인·저장·취소할 작업을 지정해 주세요.' };
+  if (targetId && !pending) return { status: 'no_pending', state, message: '지정한 대기 작업을 찾지 못했어요.' };
   if (!pending) {
     const latestSuggestion = (state.events || []).map((event) => event && event.metadata && event.metadata.suggestion).filter(Boolean).at(-1);
     const normalized = normalizeResponse(reply);

@@ -6,7 +6,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.dml import MSO_THEME_COLOR
 from pathlib import Path
 
-OUT = Path('/home/jhkim/logfit-mvp/docs/LogFit_2.0_1차기획안.pptx')
+OUT = Path(__file__).resolve().parents[1] / 'docs' / 'LogFit_2.0_1차기획안.pptx'
 
 prs = Presentation()
 prs.slide_width = Inches(13.333)

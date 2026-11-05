@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LOGFIT_RUNTIME_DIR=/home/jhkim/logfit-mvp/.logfit-runtime
-exec node /home/jhkim/logfit-mvp/scripts/logfit-weather-alert.js
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PROJECT_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+export LOGFIT_RUNTIME_DIR="${LOGFIT_RUNTIME_DIR:-$PROJECT_ROOT/.logfit-runtime}"
+exec node "$PROJECT_ROOT/scripts/logfit-weather-alert.js"

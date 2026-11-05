@@ -51,7 +51,10 @@ function upsertSchedule(schedule) {
 function appendEvent(event) {
   if (!event || !event.event_type || !event.schedule_id) throw new Error('event_type and schedule_id are required');
   const state = readState();
-  const item = { event_id: event.event_id || `event-${Date.now().toString(36)}`, schedule_id: String(event.schedule_id), event_type: event.event_type, channel: event.channel || null, occurred_at: event.occurred_at || new Date().toISOString(), metadata: event.metadata || {} };
+  const eventId = event.event_id ? String(event.event_id) : null;
+  const existing = eventId && state.events.find((item) => String(item.event_id || '') === eventId);
+  if (existing) return existing;
+  const item = { event_id: eventId || `event-${Date.now().toString(36)}`, schedule_id: String(event.schedule_id), event_type: event.event_type, channel: event.channel || null, occurred_at: event.occurred_at || new Date().toISOString(), metadata: event.metadata || {} };
   state.events.push(item);
   writeState(state);
   return item;
@@ -127,7 +130,7 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
     req.on('end', () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true }) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
         if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }

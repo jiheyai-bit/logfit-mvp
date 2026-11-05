@@ -22,7 +22,7 @@ function shouldSendFollowup(state, now, reminderNumber) {
   const date = localDate(now);
   const alert = events.filter((event) => event.event_type === 'weather_alert_sent' && event.schedule_id === ROUTINE_ID && localDate(event.occurred_at) === date).sort((a, b) => new Date(a.occurred_at) - new Date(b.occurred_at)).at(-1);
   if (!alert || new Date(alert.occurred_at) > new Date(now)) return false;
-  const afterAlert = events.filter((event) => event.schedule_id === ROUTINE_ID && new Date(event.occurred_at) > new Date(alert.occurred_at));
+  const afterAlert = events.filter((event) => new Date(event.occurred_at) > new Date(alert.occurred_at));
   if (afterAlert.some((event) => event.event_type === 'telegram_message')) return false;
   return !afterAlert.some((event) => event.event_type === 'weather_followup_sent' && Number(event.metadata && event.metadata.reminder_number) === Number(reminderNumber));
 }

@@ -2,6 +2,12 @@
 'use strict';
 
 const { execFileSync } = require('child_process');
+const os = require('os');
+const path = require('path');
+
+function gwsBinary() {
+  return process.env.LOGFIT_GWS_BIN || (process.env.HOME ? path.join(os.homedir(), '.local', 'bin', 'gws') : 'gws');
+}
 
 function toMinutes(value) {
   const match = String(value || '').match(/^(\d{2}):(\d{2})$/);
@@ -46,7 +52,10 @@ function findExerciseWindows(events, date, preferences = {}) {
 }
 
 function fetchAgenda(days = 1) {
-  const output = execFileSync('gws', ['calendar', '+agenda', '--days', String(days), '--timezone', 'Asia/Seoul', '--format', 'json'], { encoding: 'utf8', timeout: 20000 });
+  const binary = gwsBinary();
+  const binDir = path.dirname(binary);
+  const env = { ...process.env, PATH: `${binDir}:${process.env.PATH || ''}` };
+  const output = execFileSync(binary, ['calendar', '+agenda', '--days', String(days), '--timezone', 'Asia/Seoul', '--format', 'json'], { encoding: 'utf8', timeout: 20000, env });
   return JSON.parse(output);
 }
 

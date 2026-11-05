@@ -40,6 +40,19 @@ assert.match(fallback.reason, /기본 슬롯/);
 assert.match(fallback.reason, /날씨 정보 없음/);
 assert.strictEqual(fallback.options[0].indoor, false);
 
+const calendarUnavailable = buildPlanSuggestion({ ...context, calendar: { connected: false, windows: [{ start: '06:00', end: '06:30' }] }, forecast: context.forecast });
+assert.match(calendarUnavailable.reason, /캘린더를 확인하지 못해/);
+assert.doesNotMatch(calendarUnavailable.reason, /비어 있음/);
+
+const sparse = buildPlanSuggestion({ ...context, recentRecords: [] });
+assert.strictEqual(sparse.personalization, 'limited_data');
+assert.match(sparse.reason, /최근 운동 기록 부족/);
+
+const safetyHold = buildPlanSuggestion({ ...context, inputText: '무릎 통증이 있고 너무 피곤해' });
+assert.strictEqual(safetyHold.status, 'needs_user_check');
+assert.strictEqual(safetyHold.options.length, 0);
+assert.match(safetyHold.reason, /통증|피로/);
+
 const merged = mergeNotification({
   planned_start_at: '2026-11-06T05:30:00+09:00',
   cron_job_id: 'cron-plan-1'

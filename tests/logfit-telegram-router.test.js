@@ -32,6 +32,15 @@ assert.strictEqual(threeKm.records[0].distance_km, 3);
 assert.strictEqual(threeKm.records[0].exercise_type, '러닝');
 assert.match(threeKm.message, /🏃‍♀️ 러닝 · 3km/);
 
+const englishActivity = routeTelegramMessage('11월 5일 오후 8시30분 animal flow yoga 50분, 점심은 봉골레 파스타');
+assert.strictEqual(englishActivity.kind, 'record');
+assert.strictEqual(englishActivity.records.length, 2);
+assert.strictEqual(englishActivity.records[0].exercise_type, 'animal flow yoga');
+assert.strictEqual(englishActivity.records[0].duration_min, 50);
+assert.strictEqual(englishActivity.records[1].type, 'meal');
+assert.strictEqual(englishActivity.records[1].meal_period, '점심');
+assert.strictEqual(englishActivity.records[1].item, '봉골레 파스타');
+
 const bodyStats = routeTelegramMessage('11월 5일 체중 62.4kg, 체지방률 27.8%, 근육량 23.1kg');
 assert.strictEqual(bodyStats.kind, 'body_stats');
 assert.strictEqual(bodyStats.status, 'awaiting_confirmation');

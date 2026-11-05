@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-PROJECT_ROOT = Path('/home/jhkim/logfit-mvp')
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PARSER = PROJECT_ROOT / 'scripts' / 'logfit-completion.js'
 ROUTER = PROJECT_ROOT / 'scripts' / 'logfit-telegram-router.js'
 RESPONSE = PROJECT_ROOT / 'scripts' / 'logfit-response-cli.js'
@@ -15,15 +15,42 @@ SCHEDULE_ID = 'routine-hangang-5km-fasted'
 WEATHER_SCHEDULE_ID = 'routine-hangang-5km-weather'
 
 
+def inbound_event_id(context: dict):
+    for key in ('event_id', 'message_id', 'update_id'):
+        value = context.get(key)
+        if value is not None and str(value).strip():
+            return str(value)
+    return None
+
+
 def handle(event_type: str, context: dict):
     if event_type != 'agent:start' or context.get('platform') != 'telegram':
         return
     message = context.get('message', '')
     if not isinstance(message, str) or not message.strip():
         return
+    chat_id = str(context.get('chat_id') or '') or None
     try:
+        event_id = inbound_event_id(context)
+        if event_id:
+            duplicate_check = subprocess.run(
+                ['node', str(EVENT_WRITER), json.dumps({'check_only': True, 'event_id': event_id})],
+                cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=5, check=False,
+            )
+            if duplicate_check.returncode == 0 and json.loads(duplicate_check.stdout or '{}').get('processed'):
+                print('[logfit-response] duplicate inbound event skipped')
+                return
+            subprocess.run(
+                ['node', str(EVENT_WRITER), json.dumps({
+                    'event_id': event_id,
+                    'schedule_id': 'telegram-inbox',
+                    'event_type': 'telegram_message',
+                    'metadata': {'message_id': event_id, 'chat_id': chat_id, 'text': message[:1000]},
+                }, ensure_ascii=False)],
+                cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=5, check=False,
+            )
         response_result = subprocess.run(
-            ['node', str(RESPONSE), json.dumps({'text': message}, ensure_ascii=False)],
+            ['node', str(RESPONSE), json.dumps({'text': message, 'chat_id': chat_id}, ensure_ascii=False)],
             cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=5, check=False,
         )
         if response_result.returncode == 0:
@@ -70,6 +97,7 @@ def handle(event_type: str, context: dict):
                 'event_type': 'decision_log',
                 'metadata': {
                     'decision_log': decision,
+                    'chat_id': chat_id,
                     'kind': result.get('kind'),
                     'status': result.get('status'),
                     'message': result.get('message'),

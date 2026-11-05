@@ -157,7 +157,7 @@
 - Produces: Cron list/run output, delivery status, and user-confirmed receipt evidence.
 
 - [ ] **Step 1: Recheck profile and gateway ownership**
-  - Run `HERMES_HOME=/home/jhkim/.hermes/profiles/dev hermes gateway status` and `hermes cron status`.
+  - Run the active dev-profile Hermes gateway status command and `hermes cron status`.
   - Resolve the existing Telegram credential/profile conflict before registration.
 
 - [ ] **Step 2: Ask for explicit approval immediately before registration and sending**

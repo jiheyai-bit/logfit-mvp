@@ -15,3 +15,5 @@ coverage/
 *.csv
 .logfit-runtime/
 .superpowers/brainstorm/
+__pycache__/
+*.pyc

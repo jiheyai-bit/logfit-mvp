@@ -4,9 +4,9 @@
 
 ### 작업 범위
 
-- 작업 폴더: `/home/jhkim/logfit-mvp`
+- 작업 폴더: 개인 LogFit 저장소
 - 작업 브랜치: `feat/logfit-mvp-core`
-- 공동 프로젝트 `/home/jhkim/platen`은 작업 대상에서 제외했다.
+- 공동 프로젝트는 작업 대상에서 제외했다.
 - GitHub 저장소 생성, 공개 설정, 원격 추가, push, PR은 실행하지 않았다.
 
 ### 사람의 지시와 확인
@@ -18,7 +18,7 @@
 ### 에이전트 작업
 
 1. LogFit 설계 문서와 구현 계획을 개인 프로젝트로 복사했다.
-2. `/home/jhkim/logfit-mvp`에서 경로와 기존 Git 저장소 여부를 확인한 뒤 Git을 초기화했다.
+2. 개인 LogFit 저장소에서 경로와 기존 Git 저장소 여부를 확인한 뒤 Git을 초기화했다.
 3. 설계 문서와 구현 계획을 기준 커밋으로 기록했다.
 4. Subagent-driven 방식으로 Task 1의 데이터 모델, KST 날짜 처리, 자연어 파싱, 상태·집계를 구현했다.
 
@@ -64,7 +64,7 @@
 
 - 합성 fixture와 재현 가능한 Node 검사를 추가했다.
 - README, MIT LICENSE, `.gitignore`, `.env.example`, 브라우저 검증 결과 문서를 추가했다.
-- `/home/jhkim/platen`은 수정하지 않았고, 원격·push·PR은 실행하지 않았다.
+- 공동 프로젝트는 수정하지 않았고, 원격·push·PR은 실행하지 않았다.
 
 ### 검증 결과
 
@@ -168,7 +168,7 @@
 - Telegram 관련 설정은 다른 프로필에만 존재하며, 프로필 간 중복 경고가 남아 있다.
 - 토큰을 읽거나 복사하지 않고, `dev`로의 실제 Cron 등록·발송은 BLOCKED 상태로 유지했다.
 - 이후 `dev`를 standalone Gateway로 설치·실행하고, Telegram polling 연결을 확인했다.
-- 일회성 Cron `eded8764d7fb`를 `telegram:8728656188` 대상으로 등록했다.
+- 일회성 Cron을 Telegram 테스트 대상으로 등록했다.
 - Hermes 실행 상태는 `completed`였고, 사용자가 Telegram에서 테스트 메시지 수신을 확인했다.
 - 첫 실제 Telegram 전송 검증: PASS.
 
@@ -374,7 +374,7 @@
 
 - 대기 중인 suggestion·기록 확인 응답은 LogFit 응답 처리기가 먼저 처리한다.
 - 대기 중인 것이 없는 일반 문장은 hook이 출력하지 않고 일반 대화 에이전트로 넘긴다.
-- `/home/jhkim/workout_log.md` 중복 파일을 삭제했다.
+- 중복 운동 기록 파일을 삭제했다.
 - LogFit runtime records를 11월 4일 공복 유산소 5km와 하체 근력운동 60분, 총 2건으로 정리했다.
 - 폴링 → Gateway hook → 응답 처리기 승인과 일반 대화 handoff 통합 테스트를 추가했다.
 
@@ -409,8 +409,8 @@
 
 ### 원인
 
-- 실제 gws 인증 소스: `/home/jhkim/.config/gws/client_secret.json` 기반 OAuth2.
-- 사용자: `jiheyai@gmail.com`.
+- 실제 gws 인증 소스: 로컬 OAuth2 설정 기반.
+- 사용자 계정 식별자는 기록하지 않는다.
 - 환경변수 access token·credentials 파일은 사용되지 않았다.
 - `credentials.enc`에는 Calendar read-only scope가 있었지만, `token_cache.json`의 이전 access token이 재사용되어 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`가 발생했다.
 
@@ -458,7 +458,7 @@
 - 기존 동일 기록을 중복 저장하지 않도록 확인 저장에 중복 검사를 추가했다.
 - 2026-11-05 러닝 기록을 `distance_km=3`, `pace_sec_per_km=420`, `duration_min=21`, `completion=completed`로 runtime에 저장했다.
 - 일반 대화 규칙에 운동·식사·휴식 기록을 파일이나 메모리에 저장하지 않는 원칙을 추가했다.
-- 잘못 재생성된 `/home/jhkim/workout_log.md`를 삭제했다.
+- 잘못 재생성된 중복 운동 기록 파일을 삭제했다.
 
 ### 검증
 
@@ -484,4 +484,54 @@
 - body stats 파싱·라우팅·응답 저장 테스트: PASS.
 - 임시 Gateway hook 통합 실행: PASS.
 - 전체 회귀 테스트: PASS.
+
+## 2026-11-06 — 영어 운동명 인식
+
+### 작업 범위
+
+- Telegram과 웹이 공유하는 입력 판별·문장 파서에 영어 운동명 패턴을 추가했다.
+- `animal flow yoga`, `yoga`, `running`, `jogging`, `swimming`, `cycling`, `walking`, `pilates`, `strength`, `workout`, `exercise`, `hiking`, `jump rope` 등을 운동 기록으로 인식한다.
+- 명시적인 운동 시간·거리와 운동명이 있으면 완료 표현이 없어도 기록 확인 대상으로 분류한다.
+- 미래 계획 표현은 기존처럼 계획 흐름으로 분리한다.
+
+### 검증
+
+- `node tests/logfit-telegram-router.test.js`: PASS.
+- 전체 `tests/*.test.js`: PASS.
+- `index.html` 내장 JavaScript 문법 검사: PASS.
+- 전체 JavaScript 문법 검사와 `git diff --check`: PASS.
+- `11월 5일 오후 8시30분 animal flow yoga 50분, 점심은 봉골레 파스타`에서 운동 50분과 점심 식사 1건을 각각 추출하는 것을 확인했다.
+
+## 2026-11-06 — 중간고사 P0/P1 안정성 점검
+
+### 원인과 수정
+
+- Telegram `event_id` 중복 방지와 활성 `pre_gateway_dispatch` 단일 진입 경로를 보강했다.
+- Telegram `chat_id`를 대기 작업 소유자로 연결해 다른 대화의 `저장`·`승인`·`취소`가 실행되지 않도록 했다.
+- 대기 작업이 여러 개일 때 `저장`·`승인`·`취소`를 임의 작업에 적용하지 않고 대상 확인을 요구하도록 했다.
+- Telegram 수신 이벤트를 runtime에 기록해 사용자가 응답하면 05:40·05:50 후속 알림을 중단하도록 했다.
+- 동일 예보 시각의 날씨 알림 재실행을 차단했다.
+- Calendar 브리지가 systemd 환경의 `node` PATH 누락으로 fallback 처리되던 원인을 수정했다.
+- 통증·부상·심한 피로 입력 시 고강도 추천을 보류하고, Calendar 실패·날씨 실패·최근 기록 부족을 근거에 명시했다.
+- 대시보드의 하드코딩된 연결 문구를 runtime 판단 로그 수로 바꾸고, 중복 로그 제거·도구별 결과·주간 상태·신체 데이터 출처를 표시하도록 했다.
+- 추적 문서와 실행 스크립트에서 개인 절대경로·계정 식별자·Telegram 대상 식별자를 제거하고 Python 캐시를 제외했다.
+
+### 검증
+
+- P0 회귀 테스트: PASS.
+- 활성 Gateway plugin fake adapter 통합 테스트: 동일 inbound event 2회 입력 시 `sent_count=1`, 두 번째 결과 `action=skip`, `reason=logfit_duplicate_event`.
+- 전체 `tests/*.test.js`: PASS.
+- 전체 JavaScript·shell·Python 문법 검사 및 `git diff --check`: PASS.
+- 실제 Gateway 재시작 후 `pre_gateway_dispatch registered`, Telegram polling 연결, 4개 기존 Cron active, `cron doctor` 문제 없음 확인.
+- 실제 브리지 `/health`: PASS.
+- 실제 `/api/calendar/windows`: `connected=true`, Google Calendar, 일정 3건, 운동 가능 시간 44개 확인.
+- 실제 Open-Meteo: HTTP 200 및 시간별 응답 구조 확인.
+- 실제 대시보드: 데스크톱 overflow 없음, 390px에서 `clientWidth=375`, `scrollWidth=375`, overflow 없음.
+
+### 사용자 승인 대기 또는 미실행
+
+- 실제 Telegram 메시지 발송·수신 확인: NOT TESTED. 사용자 승인 없이 발송하지 않았다.
+- 운영 중인 Cron 생성·변경·삭제: 실행하지 않았다.
+- 알림 허용 시간·최대 후속 횟수·일시 중지·반복 취소용 사용자 설정 UI: 기존 기능에 없어 제안만 남겼다.
+- 선호 자동 학습·선호 수정·삭제: 저장 구조와 UI가 없어 구현 완료로 표시하지 않았다.
 

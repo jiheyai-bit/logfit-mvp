@@ -18,8 +18,9 @@ const ACTIVITY_EMOJI = {
 function hasRecordLanguage(text) {
   const source = String(text || '');
   const completion = /(완료|성공|했어|했다|했어요|뛰었어|끝냈어|다녀왔어|먹었어|먹었다|먹었어요|마셨어|마셨다|했(?:고|으며|지만)|진행|기록했|남겼|쉬었어|쉬었다|기록해)/.test(source);
-  const activityOrMeasure = /(\d+(?:\.\d+)?\s*km|\d+(?:\.\d+)?\s*(?:분|시간)|러닝|달리기|달렸|뛰|요가|근력|스쿼트|운동|먹|마시|휴식|쉬었)/i.test(source);
-  return completion && activityOrMeasure;
+  const activityOrMeasure = /(\d+(?:\.\d+)?\s*km|\d+(?:\.\d+)?\s*(?:분|시간)|러닝|달리기|달렸|뛰|요가|근력|스쿼트|운동|먹|마시|휴식|쉬었|animal\s*flow(?:\s*yoga)?|yoga|running|jogging|swimming|cycling|walking|pilates|strength|workout|exercise|hiking|jump\s*rope)/i.test(source);
+  const explicitExerciseMeasurement = /(\d+(?:\.\d+)?\s*(?:km|분|시간))/.test(source) && /(운동|요가|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기|animal\s*flow(?:\s*yoga)?|yoga|running|jogging|swimming|cycling|walking|pilates|strength|workout|exercise|hiking|jump\s*rope)/i.test(source) && !/(할\s*거야|할\s*예정|할\s*계획|하려고|계획)/.test(source);
+  return (completion || explicitExerciseMeasurement) && activityOrMeasure;
 }
 
 function hasScheduleLanguage(text) {

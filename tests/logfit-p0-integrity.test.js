@@ -1,0 +1,71 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const runtimeDir = path.join(process.cwd(), '.tmp-p0-integrity');
+fs.rmSync(runtimeDir, { recursive: true, force: true });
+process.env.LOGFIT_RUNTIME_DIR = runtimeDir;
+const { appendEvent } = require('../scripts/logfit-bridge');
+const { handleTelegramResponse } = require('../scripts/logfit-response');
+const { shouldSendFollowup } = require('../scripts/logfit-weather-followup');
+const { shouldSendWeatherAlert } = require('../scripts/logfit-weather-alert');
+
+const duplicateEventState = { events: [] };
+const event = { event_id: 'telegram-update-1', schedule_id: 'telegram-inbox', event_type: 'telegram_message', metadata: { message_id: 'telegram-update-1' } };
+const firstEvent = appendEvent(event);
+const secondEvent = appendEvent(event);
+assert.strictEqual(firstEvent.event_id, secondEvent.event_id);
+assert.strictEqual(JSON.parse(fs.readFileSync(path.join(runtimeDir, 'state.json'), 'utf8')).events.length, 1);
+
+function pendingRecord(id, text) {
+  return {
+    event_id: id,
+    event_type: 'decision_log',
+    metadata: {
+      kind: 'record',
+      status: 'awaiting_confirmation',
+      records: [{ type: 'exercise', exercise_type: '러닝', duration_min: 30, record_date: '2026-11-05', raw_text: text, completion: 'completed' }]
+    }
+  };
+}
+
+const twoPending = { events: [pendingRecord('record-a', '오늘 러닝 3km 했어'), pendingRecord('record-b', '오늘 요가 30분 했어')], records: [] };
+const ambiguous = handleTelegramResponse('저장', twoPending, new Date('2026-11-05T01:00:00Z'));
+assert.strictEqual(ambiguous.status, 'needs_target');
+assert.strictEqual(ambiguous.state.records.length, 0);
+
+const chatAPending = pendingRecord('chat-a', '오늘 러닝 3km 했어');
+chatAPending.metadata.chat_id = 'chat-a';
+const chatBPending = pendingRecord('chat-b', '오늘 요가 30분 했어');
+chatBPending.metadata.chat_id = 'chat-b';
+const chatScoped = { events: [chatAPending, chatBPending], records: [] };
+const wrongConversation = handleTelegramResponse('저장', chatScoped, new Date('2026-11-05T01:00:00Z'), { chat_id: 'chat-c' });
+assert.strictEqual(wrongConversation.status, 'no_pending');
+assert.strictEqual(wrongConversation.state.records.length, 0);
+const rightConversation = handleTelegramResponse('저장', chatScoped, new Date('2026-11-05T01:00:00Z'), { chat_id: 'chat-b' });
+assert.strictEqual(rightConversation.status, 'saved');
+assert.strictEqual(rightConversation.state.records.length, 1);
+assert.strictEqual(rightConversation.state.records[0].raw_text, '오늘 요가 30분 했어');
+
+const noPendingApproval = handleTelegramResponse('승인', { events: [], records: [] }, new Date('2026-11-05T01:00:00Z'));
+assert.strictEqual(noPendingApproval.status, 'no_pending');
+
+const cancelled = { events: [{ ...pendingRecord('cancelled-1', '오늘 러닝 3km 했어'), metadata: { ...pendingRecord('cancelled-1', '').metadata, status: 'cancelled' } }], records: [] };
+const lateApproval = handleTelegramResponse('저장', cancelled, new Date('2026-11-05T01:00:00Z'));
+assert.strictEqual(lateApproval.status, 'no_pending');
+assert.strictEqual(lateApproval.state.records.length, 0);
+
+const alertTime = new Date('2026-11-06T05:30:00+09:00');
+const afterInboundMessage = {
+  events: [
+    { event_id: 'alert-1', schedule_id: 'routine-hangang-5km-weather', event_type: 'weather_alert_sent', occurred_at: '2026-11-05T20:30:00.000Z', metadata: {} },
+    { event_id: 'telegram-update-2', schedule_id: 'routine-hangang-5km-weather', event_type: 'telegram_message', occurred_at: '2026-11-05T20:35:00.000Z', metadata: { message_id: 'telegram-update-2' } }
+  ]
+};
+assert.strictEqual(shouldSendFollowup(afterInboundMessage, alertTime, 1), false);
+
+const forecast = { forecast_at: '2026-11-06T05:30:00+09:00' };
+const sentForecast = { events: [{ event_type: 'weather_alert_sent', schedule_id: 'routine-hangang-5km-weather', metadata: { forecast } }] };
+assert.strictEqual(shouldSendWeatherAlert(sentForecast, forecast), false);
+
+fs.rmSync(runtimeDir, { recursive: true, force: true });
+console.log('PASS P0 pending-target, late-response, and followup-stop guards');

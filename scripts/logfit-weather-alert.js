@@ -30,6 +30,14 @@ function renderAlertWithPlans(forecast, plans = []) {
   return [`${activity} 계획이 있어요.`, `오늘 ${plan.time} ${activity} ${plan.duration_min}분`, `05:30 기온 ${forecast.temperature_c}℃ · 강수 ${forecast.precipitation_probability}% · 바람 ${forecast.wind_speed_kmh}km/h`, '', base].join('\n');
 }
 
+function shouldSendWeatherAlert(state, forecast) {
+  const forecastAt = forecast && forecast.forecast_at;
+  if (!forecastAt) return true;
+  return !((state && Array.isArray(state.events) ? state.events : []).some((event) => {
+    return event.event_type === 'weather_alert_sent' && event.schedule_id === ROUTINE_ID && event.metadata && event.metadata.forecast && event.metadata.forecast.forecast_at === forecastAt;
+  }));
+}
+
 function mergeApprovedPlansIntoState(state, forecast, cronJobId = process.env.LOGFIT_WEATHER_CRON_JOB_ID || '360294886eb8') {
   const date = String(forecast.forecast_at || '').slice(0, 10);
   const plans = Array.isArray(state.plans) ? state.plans : [];
@@ -105,6 +113,7 @@ async function main() {
   try {
     const forecast = await fetchForecast();
     const state = readState();
+    if (!shouldSendWeatherAlert(state, forecast)) return;
     const planItems = (state.plans || []).flatMap((plan) => plan.items || []).filter((item) => item.date === String(forecast.forecast_at || '').slice(0, 10) && item.status === 'planned');
     const merged = mergeApprovedPlansIntoState(state, forecast);
     const message = renderAlertWithPlans(forecast, planItems);
@@ -120,4 +129,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { evaluateForecast, renderAlert, renderAlertWithPlans, mergeApprovedPlansIntoState, fetchForecast, kstHourKey };
+module.exports = { evaluateForecast, renderAlert, renderAlertWithPlans, shouldSendWeatherAlert, mergeApprovedPlansIntoState, fetchForecast, kstHourKey };

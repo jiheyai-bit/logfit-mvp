@@ -51,7 +51,7 @@ For 2026-11-04, exactly two records exist:
 1. 한강 5km 공복 유산소 — 32.5 minutes
 2. 하체 근력운동 — 60 minutes
 
-Duplicate file `/home/jhkim/workout_log.md` was deleted.
+Duplicate workout log file was deleted.
 
 ## Automated verification
 
