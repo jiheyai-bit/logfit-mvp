@@ -12,7 +12,7 @@ const good = {
 };
 
 const bad = {
-  temperature_c: -2,
+  temperature_c: 2,
   precipitation_probability: 70,
   precipitation_mm: 1.2,
   snowfall_cm: 0,
