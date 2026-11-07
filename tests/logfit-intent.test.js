@@ -20,6 +20,12 @@ const mixed = classifyInput('어제 근력운동 했고 내일 운동 계획 세
 assert.strictEqual(mixed.kind, 'mixed');
 assert.deepStrictEqual(mixed.kinds, ['record', 'request']);
 
+const conditional = classifyInput('오늘 일정은 대학원 수업이야. 운동을 했다면 피곤했을 것 같기도 해');
+assert.strictEqual(conditional.kind, 'other');
+
+const correction = classifyInput('운동을 했다면이라고 했는데 근력운동으로 인지했어');
+assert.strictEqual(correction.kind, 'other');
+
 const other = classifyInput('오늘 날씨 좋네');
 assert.strictEqual(other.kind, 'other');
 

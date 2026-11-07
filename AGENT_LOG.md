@@ -535,3 +535,49 @@
 - 알림 허용 시간·최대 후속 횟수·일시 중지·반복 취소용 사용자 설정 UI: 기존 기능에 없어 제안만 남겼다.
 - 선호 자동 학습·선호 수정·삭제: 저장 구조와 UI가 없어 구현 완료로 표시하지 않았다.
 
+## 2026-11-07 — Telegram 날씨 질문을 운동 알림 기준으로 통일
+
+### 원인과 수정
+
+- Telegram의 단순 날씨 질문이 LogFit 경로를 통과하지 않아 일반 에이전트의 기상청 검색 응답으로 처리되던 불일치를 확인했다.
+- `scripts/logfit-weather-query.js`를 추가해 기존 운동 알림과 동일한 Open-Meteo·여의도 한강 좌표·기온/강수/눈/풍속 판정을 재사용하도록 했다.
+- 단순 날씨 질문은 등록된 `한강 여의도 인근` 날씨로 바로 답하고 위치를 묻지 않도록 활성 `logfit-gateway-intercept` 플러그인에 연결했다.
+- 운동 추천이 포함된 날씨 질문은 기존 운동 계획 제안 경로를 유지했다.
+
+### 검증
+
+- 날씨 질문 RED 테스트 후 구현: PASS.
+- 전체 `tests/*.test.js`: PASS.
+- 실제 Open-Meteo 호출: `0.7℃`, `temperature_outside_range`, `운동 알림 기준: 미충족` 응답 확인.
+- Gateway 재시작 후 `pre_gateway_dispatch registered` 확인.
+- 임시 runtime·fake adapter 통합 테스트: 여의도 한강/Open-Meteo 응답 1회 전송 및 `action=skip`: PASS.
+- `node --check`, Python 문법 검사, `git diff --check`: PASS.
+
+### 사용자 승인 대기 또는 미실행
+
+- 실제 Telegram 질문 발송·수신 확인: 사용자 승인 없이 실행하지 않았다.
+- 커밋·push·PR: 실행하지 않았다.
+
+## 2026-11-07 — 최종 목표 및 기말까지 일일 검증 계획 문서화
+
+- 기존 1차 기획안과 날씨 구현 계획을 보존하고, 코칭 에이전트·아침 날씨 제안·운동 결과 기록·다음날 검토·운동앱 input/output 연동 목표를 별도 문서로 정리했다.
+- 정상·부적합·API 실패 날씨 테스트, 자연어 기록 테스트, 전날 기록 기반 코칭 테스트, 운동앱 CSV/JSON import 테스트, Telegram·runtime·dashboard 일치 검사를 일일 체크리스트로 정의했다.
+- 기말 시연 시나리오, 평가 지표, 일일 증빙 기록 양식, 개인정보·외부 전달 경계를 문서에 포함했다.
+- 문서: `docs/superpowers/specs/2026-11-07-logfit-2-0-final-goal-and-test-plan.md`
+
+## 2026-11-07 — 조건문을 완료 운동으로 오인한 Telegram 분류 수정
+
+- 실제 Telegram 대화에서 `오늘 일정은 대학원 수업이야. 운동을 했다면 피곤했을 것 같기도 해`를 완료 운동으로 잘못 분류한 사례를 확인했다.
+- 원인은 `했다` 같은 완료 표현만 보고 `했다면`, `했을 것`, `했으면` 같은 가정·조건 표현을 제외하지 않은 것이었다.
+- 공용 Telegram intent 라우터와 대시보드 내장 분류 로직에 가정·조건 표현 제외 규칙을 적용했다.
+- 조건문 원문과 조건문을 정정하는 문장은 LogFit 기록 응답을 보내지 않고 일반 대화 경로로 넘긴다.
+- 회귀 테스트 2건과 임시 Gateway fake adapter 테스트를 추가해 재발을 막았다.
+
+### 검증
+
+- RED 테스트 확인 후 수정: PASS.
+- 전체 `tests/*.test.js`: PASS.
+- `index.html` 내장 JavaScript 문법: PASS.
+- Node·Python 문법 검사와 `git diff --check`: PASS.
+- 임시 Gateway 입력: 조건문에 대해 outbound 0회, LogFit 결과 `None`: PASS.
+
