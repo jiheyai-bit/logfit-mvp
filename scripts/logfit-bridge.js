@@ -146,44 +146,54 @@ function saveDashboardRecords(input) {
 // A plan the user confirmed in the dashboard input box. The user's click is the approval;
 // no reminder or cron job is registered here.
 function saveDashboardPlan(input) {
-  const plan = input && input.plan;
-  if (!plan || !/^\d{4}-\d{2}-\d{2}$/.test(String(plan.plan_date || '')) || !plan.activity_name) throw new Error('plan_date and activity_name are required');
+  const requestedPlans = Array.isArray(input && input.plans) ? input.plans : [input && input.plan];
+  const plans = requestedPlans.filter(Boolean);
+  if (!plans.length || plans.some((plan) => !/^\d{4}-\d{2}-\d{2}$/.test(String(plan.plan_date || '')) || !plan.activity_name)) throw new Error('plan_date and activity_name are required');
   const state = readState();
   if (!Array.isArray(state.plans)) state.plans = [];
   if (!Array.isArray(state.events)) state.events = [];
-  const date = plan.plan_date;
-  const time = plan.planned_start_at ? String(plan.planned_start_at).slice(11, 16) : null;
-  const rawText = String(input.text || plan.raw_text || '').slice(0, 1000);
-  const planId = `plan-${date}`;
+  const rawText = String(input.text || plans[0].raw_text || '').slice(0, 1000);
+  const weekly = plans.length > 1 || Boolean(input.week_start);
+  const weekStart = input.week_start || plans[0].plan_date;
+  const planId = `plan-${weekly ? weekStart : plans[0].plan_date}`;
   let target = state.plans.find((item) => item.plan_id === planId);
-  if (!target) { target = { plan_id: planId, week_start: date, items: [], adjustments: [] }; state.plans.push(target); }
+  if (!target) { target = { plan_id: planId, week_start: weekStart, items: [], adjustments: [] }; state.plans.push(target); }
   if (!Array.isArray(target.items)) target.items = [];
-  const duplicate = target.items.find((item) => item.raw_text === rawText && item.activity === plan.activity_name);
   const at = new Date().toISOString();
-  let item = duplicate;
-  if (!duplicate) {
-    item = {
-      item_id: `plan-item-dashboard-${Date.now().toString(36)}`,
-      date, time, time_label: plan.time_label || null,
-      activity: plan.activity_name, distance_km: plan.distance_km ?? null, duration_min: plan.duration_min ?? null,
-      status: 'planned', source: 'dashboard_confirmed', raw_text: rawText, created_at: at, cron_job_id: null
-    };
-    target.items.push(item);
-  }
-  target.updated_at = at;
-  state.events.push({
-    event_id: `dashboard-plan-${Date.now().toString(36)}`,
-    schedule_id: 'dashboard-input',
-    event_type: 'decision_log',
-    channel: 'dashboard',
-    occurred_at: at,
-    metadata: {
-      kind: 'plan', status: 'executed', duplicate: Boolean(duplicate), plan_item: item,
-      decision_log: { at, decision: 'schedule', inputs: { channel: 'dashboard', text: rawText }, reason: duplicate ? 'duplicate_plan' : (time ? 'user_confirmed_plan' : 'user_confirmed_plan · 시작 시간 미정'), tools: ['classifyInput', 'parseLogFitPlanIntent'], status: 'executed' }
+  const savedItems = [];
+  let savedCount = 0;
+  plans.forEach((plan) => {
+    const date = plan.plan_date;
+    const time = plan.planned_start_at ? String(plan.planned_start_at).slice(11, 16) : null;
+    const duplicate = target.items.find((item) => item.date === date && item.raw_text === rawText && item.activity === plan.activity_name);
+    let item = duplicate;
+    if (!duplicate) {
+      item = {
+        item_id: `plan-item-dashboard-${Date.now().toString(36)}-${target.items.length}`,
+        date, time, time_label: plan.time_label || null,
+        activity: plan.activity_name, distance_km: plan.distance_km ?? null, duration_min: plan.duration_min ?? null,
+        status: 'planned', source: 'dashboard_confirmed', raw_text: rawText, created_at: at, cron_job_id: null
+      };
+      target.items.push(item);
+      savedCount += 1;
     }
+    savedItems.push(item);
+    state.events.push({
+      event_id: `dashboard-plan-${Date.now().toString(36)}-${savedItems.length}`,
+      schedule_id: 'dashboard-input',
+      event_type: 'decision_log',
+      channel: 'dashboard',
+      occurred_at: at,
+      metadata: {
+        kind: 'plan', status: 'executed', duplicate: Boolean(duplicate), plan_item: item,
+        decision_log: { at, decision: 'schedule', inputs: { channel: 'dashboard', text: rawText }, reason: duplicate ? 'duplicate_plan' : (time ? 'user_confirmed_plan' : 'user_confirmed_plan · 시작 시간 미정'), tools: [weekly ? 'parseLogFitWeeklyPlanIntent' : 'parseLogFitPlanIntent'], status: 'executed' }
+      }
+    });
   });
+  target.updated_at = at;
   writeState(state);
-  return { saved: !duplicate, duplicate: Boolean(duplicate), item };
+  if (!weekly) return { saved: savedCount > 0, duplicate: savedCount === 0, item: savedItems[0] };
+  return { saved: savedCount, duplicate: savedCount === 0, items: savedItems };
 }
 
 function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
