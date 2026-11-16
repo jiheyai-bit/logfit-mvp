@@ -29,7 +29,7 @@ function hasScheduleLanguage(text) {
 }
 
 function hasRequestLanguage(text) {
-  return /(계획\s*(세워|짜)|추천해|추천\s*해|정해\s*줘|알려\s*줘|운동\s*시간|일정\s*(잡아|짜)|리마인드|알림\s*(보내|설정))/.test(text);
+  return /(계획\s*(세워|짜)|추천해|추천\s*해|정해\s*줘|알려\s*줘|운동\s*시간|일정\s*(잡아|짜)|리마인드|알림\s*(보내|설정)|(?:운동\s*)?기록.*(?:체크|확인).*(?:제안|추천))/.test(text);
 }
 
 function classifyInput(input) {

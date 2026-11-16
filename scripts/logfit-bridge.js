@@ -196,6 +196,30 @@ function saveDashboardPlan(input) {
   return { saved: savedCount, duplicate: savedCount === 0, items: savedItems };
 }
 
+function removeDashboardPlan(input) {
+  const change = input && input.change;
+  if (!change || change.action !== 'remove' || !/^\d{4}-\d{2}-\d{2}$/.test(String(change.plan_date || '')) || !change.activity_name) throw new Error('plan_date and activity_name are required');
+  const state = readState();
+  if (!Array.isArray(state.plans)) state.plans = [];
+  if (!Array.isArray(state.events)) state.events = [];
+  let removed = 0;
+  state.plans = state.plans.map((plan) => {
+    const items = Array.isArray(plan.items) ? plan.items : [];
+    const remaining = items.filter((item) => !(item.date === change.plan_date && item.activity === change.activity_name && item.status === 'planned'));
+    removed += items.length - remaining.length;
+    return { ...plan, items: remaining };
+  }).filter((plan) => plan.items.length > 0);
+  const at = new Date().toISOString();
+  state.events.push({
+    event_id: `dashboard-plan-change-${Date.now().toString(36)}`,
+    schedule_id: 'dashboard-input', event_type: 'decision_log', channel: 'dashboard', occurred_at: at,
+    metadata: { kind: 'plan_change', action: 'remove', status: 'executed', removed, change,
+      decision_log: { at, decision: 'plan_change', inputs: { channel: 'dashboard', text: String(input.text || change.raw_text || '') }, reason: removed ? 'user_confirmed_plan_removal' : 'plan_not_found', tools: ['parseLogFitPlanChangeIntent'], status: 'executed' } }
+  });
+  writeState(state);
+  return { removed, change };
+}
+
 function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
   const server = http.createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
@@ -207,13 +231,13 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
       const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
       return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
     }
-    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/dashboard-plans', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/dashboard-plans', '/api/dashboard-plan-changes', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
     let body = '';
     req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
     req.on('end', () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/dashboard-plan-changes' ? removeDashboardPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
         if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }
@@ -225,4 +249,4 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
 
 if (require.main === module) startServer();
 
-module.exports = { readState, writeState, upsertSchedule, appendEvent, saveDashboardRecords, saveDashboardPlan, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };
+module.exports = { readState, writeState, upsertSchedule, appendEvent, saveDashboardRecords, saveDashboardPlan, removeDashboardPlan, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };

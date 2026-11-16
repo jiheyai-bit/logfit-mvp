@@ -46,4 +46,8 @@ assert.strictEqual(bodyStats.kind, 'body_stats');
 assert.strictEqual(bodyStats.status, 'awaiting_confirmation');
 assert.match(bodyStats.message, /체중 62\.4kg/);
 
+const quotedWeatherReply = routeTelegramMessage('[Replying to: "Cronjob Response: LogFit 한강 5km 공복 유산소 날씨 알림\\n오늘 한강 5km 러닝 조건이 좋아요."]\\n어제 11월 15일 운동 기록을 체크하고 내게 제안해줘야해. 하프마라톤을 해서 오늘 아침 러닝이 어려워');
+assert.strictEqual(quotedWeatherReply.kind, 'request');
+assert.strictEqual(quotedWeatherReply.records, undefined);
+
 console.log('PASS Telegram routes record, schedule, request, and body stats intents');

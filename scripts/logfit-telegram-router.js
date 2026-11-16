@@ -34,17 +34,22 @@ function enrichTelegramRecords(records, text) {
   });
 }
 
+function stripTelegramReplyQuote(text) {
+  return String(text || '').replace(/^\[Replying to:[\s\S]*?\]\s*/i, '').trim();
+}
+
 function routeTelegramMessage(text, now = new Date(), planContext = null) {
-  const bodyStats = parseBodyStatsMessage(text, now);
+  const source = stripTelegramReplyQuote(text);
+  const bodyStats = parseBodyStatsMessage(source, now);
   if (bodyStats.kind === 'body_stats') return { kind: 'body_stats', reason: 'body_measurement_language', status: 'awaiting_confirmation', body_stats: bodyStats, message: formatBodyStatsConfirmation(bodyStats) };
-  const classification = classifyInput(text);
+  const classification = classifyInput(source);
   if (classification.kind === 'record') {
-    const parsed = getParserContext().parseLogFitSentence(text, now);
-    const records = enrichTelegramRecords(parsed.records, text);
+    const parsed = getParserContext().parseLogFitSentence(source, now);
+    const records = enrichTelegramRecords(parsed.records, source);
     return { ...classification, status: 'awaiting_confirmation', records, message: buildRecordConfirmation(records) };
   }
   if (classification.kind === 'schedule') {
-    const plan = getParserContext().parseLogFitPlanIntent(text, now);
+    const plan = getParserContext().parseLogFitPlanIntent(source, now);
     return { ...classification, status: plan.status === 'awaiting_time_confirmation' ? plan.status : 'awaiting_user_approval', plan, message: plan.status === 'awaiting_time_confirmation' ? '미래 운동 계획으로 이해했어요. 정확한 시작 시간을 알려주세요.' : '미래 운동 계획으로 이해했어요. 일정 승인 여부를 알려주세요.' };
   }
   if (classification.kind === 'request') {
