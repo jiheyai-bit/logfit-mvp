@@ -17,8 +17,8 @@ assert.strictEqual(request.kind, 'request');
 assert.strictEqual(request.reason, 'planning_request');
 
 const mixed = classifyInput('어제 근력운동 했고 내일 운동 계획 세워줘');
-assert.strictEqual(mixed.kind, 'mixed');
-assert.deepStrictEqual(mixed.kinds, ['record', 'request']);
+assert.strictEqual(mixed.kind, 'request');
+assert.strictEqual(mixed.reason, 'planning_request');
 
 const conditional = classifyInput('오늘 일정은 대학원 수업이야. 운동을 했다면 피곤했을 것 같기도 해');
 assert.strictEqual(conditional.kind, 'other');

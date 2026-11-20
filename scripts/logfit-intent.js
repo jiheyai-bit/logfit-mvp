@@ -37,6 +37,7 @@ function classifyInput(input) {
   const record = hasRecordLanguage(text);
   const schedule = hasScheduleLanguage(text);
   const request = hasRequestLanguage(text);
+  if (request) return { kind: 'request', reason: 'planning_request', text };
   const kinds = [];
   if (record) kinds.push('record');
   if (schedule) kinds.push('schedule');

@@ -5,7 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { getCalendarWindows } = require('./logfit-calendar');
+const { createDashboardSuggestion: buildDashboardSuggestion } = require('./logfit-dashboard-suggestion');
 const { handleTelegramResponse, saveConfirmedRecords } = require('./logfit-response');
+const { classifyInput } = require('./logfit-intent');
 
 const runtimeDir = process.env.LOGFIT_RUNTIME_DIR || path.join(process.cwd(), '.logfit-runtime');
 const statePath = path.join(runtimeDir, 'state.json');
@@ -116,6 +118,8 @@ function json(res, status, body) {
 
 // Records the user confirmed in the dashboard input box, logged like a Telegram decision.
 function saveDashboardRecords(input) {
+  const classification = classifyInput(String(input && input.text || ''));
+  if (classification.kind === 'request') throw new Error('recommendation requests must use the suggestion approval flow');
   // Only completed activity becomes a record; plans go through saveDashboardPlan.
   const records = (Array.isArray(input && input.records) ? input.records : []).filter((record) => record && !['planned', 'draft', 'uncertain'].includes(record.completion));
   if (!records.length) throw new Error('completed records are required');
@@ -196,6 +200,23 @@ function saveDashboardPlan(input) {
   return { saved: savedCount, duplicate: savedCount === 0, items: savedItems };
 }
 
+async function fetchDashboardWeather(date, window) {
+  try {
+    const target = `${date}T${window && window.start || '06:00'}`;
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=37.5283&longitude=126.9349&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,wind_speed_10m,cloud_cover&timezone=Asia%2FSeoul&forecast_days=3';
+    const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const index = (data.hourly.time || []).findIndex((value) => String(value).slice(0, 13) === target.slice(0, 13));
+    if (index < 0) return null;
+    return { temperature_c: Number(data.hourly.temperature_2m[index]), precipitation_probability: Number(data.hourly.precipitation_probability[index]), precipitation_mm: Number(data.hourly.precipitation[index]), snowfall_cm: Number(data.hourly.snowfall[index]), wind_speed_kmh: Number(data.hourly.wind_speed_10m[index]), cloud_cover_percent: Number(data.hourly.cloud_cover[index]), forecast_at: `${target}+09:00`, source: 'Open-Meteo' };
+  } catch (_) { return null; }
+}
+
+async function createDashboardSuggestion(input) {
+  return buildDashboardSuggestion(input, { getWeather: fetchDashboardWeather });
+}
+
 function removeDashboardPlan(input) {
   const change = input && input.change;
   if (!change || change.action !== 'remove' || !/^\d{4}-\d{2}-\d{2}$/.test(String(change.plan_date || '')) || !change.activity_name) throw new Error('plan_date and activity_name are required');
@@ -231,13 +252,13 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
       const date = requestUrl.searchParams.get('date') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
       return json(res, 200, getCalendarWindows(date, { day_start: '05:30', day_end: '21:30', duration_min: 30, buffer_min: 15, step_min: 15 }));
     }
-    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/dashboard-plans', '/api/dashboard-plan-changes', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
+    if (req.method !== 'POST' || !['/api/schedules', '/api/events', '/api/records', '/api/dashboard-records', '/api/dashboard-plans', '/api/dashboard-plan-changes', '/api/dashboard-suggestions', '/api/plans', '/api/responses'].includes(req.url)) return json(res, 404, { error: 'not_found' });
     let body = '';
     req.on('data', (chunk) => { body += chunk; if (body.length > 100000) req.destroy(); });
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/dashboard-plan-changes' ? removeDashboardPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/dashboard-plan-changes' ? removeDashboardPlan(value) : req.url === '/api/dashboard-suggestions' ? await createDashboardSuggestion({ ...value, state: readState() }) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
         if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }

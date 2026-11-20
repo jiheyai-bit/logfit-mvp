@@ -47,6 +47,16 @@ function avoidRecentStrengthPart(bodyPart, records, at) {
   });
 }
 
+function timeMinutes(value) {
+  const match = String(value || '').match(/^(\d{1,2}):(\d{2})$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function kstDateAndMinutes(value = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(value).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
 function buildPlanSuggestion(context = {}) {
   const date = context.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
   const calendar = context.calendar;
@@ -70,12 +80,18 @@ function buildPlanSuggestion(context = {}) {
   const weatherAvailable = forecast && Number.isFinite(Number(forecast.temperature_c)) && Number.isFinite(Number(forecast.precipitation_probability)) && Number.isFinite(Number(forecast.wind_speed_kmh));
   const weatherBad = weatherAvailable && (forecast.temperature_c < 5 || forecast.temperature_c > 25 || forecast.precipitation_probability > 30 || forecast.wind_speed_kmh > 25 || forecast.precipitation_mm > 0 || forecast.snowfall_cm > 0);
   const primary = weatherBad && preferred.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : preferred;
-  const primaryWindow = selectedWindows[0];
+  const now = context.now ? new Date(context.now) : new Date();
+  const nowKst = kstDateAndMinutes(now);
+  const isToday = date === nowKst.date;
+  const futureWindows = selectedWindows.filter((window) => !isToday || timeMinutes(window.start) === null || timeMinutes(window.start) >= nowKst.minutes);
+  const usableWindows = futureWindows.length ? futureWindows : selectedWindows.filter((window) => timeMinutes(window.start) === null || timeMinutes(window.start) >= nowKst.minutes);
+  const selected = usableWindows.length ? usableWindows : [{ start: '08:00', end: '08:30' }, { start: '09:00', end: '09:30' }];
+  const primaryWindow = selected[0];
   const alternative = primary.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : { activity: '러닝', body_part: null, indoor: false, emoji: '🏃‍♀️' };
   const options = [primary, alternative].map((item, index) => ({
     label: index === 0 ? '1안' : '대안',
     date,
-    time: selectedWindows[index] ? selectedWindows[index].start : primaryWindow.start,
+    time: selected[index] ? selected[index].start : selected[0].start,
     activity: item.activity,
     body_part: item.body_part,
     duration_min: 30,
