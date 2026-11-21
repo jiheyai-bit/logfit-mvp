@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'logfit-shell-v1';
+const CACHE_NAME = 'logfit-shell-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -39,7 +39,8 @@ self.addEventListener('fetch', (event) => {
   const isUpdateSensitive = isNavigation || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/manifest.webmanifest');
   if (isUpdateSensitive) {
     event.respondWith(
-      fetch(request).then((response) => {
+      // no-store skips the browser HTTP cache, so a plain reload always gets the newest page.
+      fetch(request.url, { cache: 'no-store' }).then((response) => {
         if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
