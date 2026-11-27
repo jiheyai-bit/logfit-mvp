@@ -72,6 +72,7 @@ button{font-family:inherit;cursor:pointer}
   .photo-ocr-result .photo-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#93C5FD}
   .photo-ocr-result .photo-field input{flex:0 0 auto;height:38px;background:#1F2937;border:1px solid #4B5563;border-radius:8px;color:#fff;font-family:inherit;font-size:13px;font-weight:400;padding:0 9px;min-width:0;color-scheme:dark}
   .photo-ocr-result .photo-note{grid-column:1/-1}
+  .photo-save-status{grid-column:1/-1;min-height:18px;color:#93C5FD;font-size:12px;font-weight:700}
   .photo-body-parts{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}
   .photo-body-parts button{height:32px;border:1px solid #93C5FD;border-radius:8px;background:#1F2937;color:#fff;font-size:12px}
   .ask-result{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-left:2px;font-size:13px;color:#D1D5DB}
@@ -159,6 +160,12 @@ button{font-family:inherit;cursor:pointer}
 .board{display:flex;flex-direction:column;gap:16px}
 .panel{display:flex;flex-direction:column;gap:16px}
 .panel[hidden]{display:none}
+.home-card{transition:transform .24s ease,box-shadow .24s ease,opacity .24s ease}
+.home-card:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(17,24,39,.12)}
+.home-card-head-actions{display:flex;align-items:center;gap:8px}
+.home-card-toggle{border:1px solid rgba(37,99,235,.25);background:#EFF6FF;color:#1D4ED8;border-radius:999px;padding:7px 11px;font:700 11px/1 inherit;white-space:nowrap}
+.next .home-card-toggle{align-self:flex-start;border-color:#93C5FD;background:transparent;color:#fff}
+.home-card-toggle:focus-visible{outline:3px solid #93C5FD;outline-offset:2px}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;gap:4px;background:#fff;border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .tabbar button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:4px 0;border-radius:10px}
 .tabbar button .ic{font-size:20px;line-height:1}
@@ -204,6 +211,21 @@ button{font-family:inherit;cursor:pointer}
   .log-grid,.mem{grid-template-columns:1fr}
   .week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
   .day .plan,.day .act{font-size:10px}
+  .home-panel{position:relative;min-height:calc(100svh - 350px);overflow:hidden;gap:0;padding-bottom:8px}
+  .home-panel .home-card{position:absolute;left:0;right:0;margin:0;max-height:70px;overflow:hidden;transition:top .28s ease,max-height .28s ease,transform .28s ease,box-shadow .28s ease;z-index:4}
+  .home-panel .home-card[data-home-card="coach"]{top:0}
+  .home-panel .home-card[data-home-card="today"]{top:78px}
+  .home-panel .home-card[data-home-card="availability"]{top:156px}
+  .home-panel[data-home-active="coach"] .home-card[data-home-card="coach"],
+  .home-panel[data-home-active="today"] .home-card[data-home-card="today"],
+  .home-panel[data-home-active="availability"] .home-card[data-home-card="availability"]{top:0;bottom:8px;max-height:none;overflow-y:auto;z-index:5;transform:translateY(-8px);box-shadow:0 18px 36px rgba(17,24,39,.2)}
+  .home-panel .home-card:not([data-home-card="coach"]){padding-top:14px;padding-bottom:14px}
+  .home-panel .next{padding:20px}
+  .home-panel .next .next-body{padding-top:12px}
+  .home-panel .home-card-toggle{font-size:10px;padding:6px 9px}
+  .ask-line{flex-wrap:wrap}
+  .ask label{flex:0 0 100%}
+  .tabbar{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
 }
 </style>
 </head>
@@ -249,20 +271,22 @@ button{font-family:inherit;cursor:pointer}
   <!-- 4탭 보드: 홈 | 기록(판단 로그) | 주간 | 설정 -->
   <main class="board">
 
-    <section class="panel" data-tab-panel="home">
-      <aside class="next area-next">
+    <section class="panel home-panel" data-tab-panel="home" data-home-active="coach">
+      <aside class="next area-next home-card" data-home-card="coach">
         <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
+        <button type="button" class="home-card-toggle" data-home-card-toggle="coach" aria-expanded="true">코칭 열기</button>
       </aside>
-      <section class="card">
+      <section class="card home-card" data-home-card="today">
         <div class="card-head">
           <div><h2>오늘 기록</h2><p class="sub">확인하고 저장된 기록</p></div>
-          <span class="date" data-logfit="today"></span>
+          <div class="home-card-head-actions"><span class="date" data-logfit="today"></span><button type="button" class="home-card-toggle" data-home-card-toggle="today" aria-expanded="false">열기</button></div>
         </div>
         <div class="today-records" data-logfit="today-records"><div class="empty">오늘 저장된 기록이 없어요.</div></div>
       </section>
-      <section class="card">
+      <section class="card home-card" data-home-card="availability">
         <div class="card-head">
           <div><h2>운동 가능 시간</h2><p class="sub" data-logfit="calendar-status">캘린더를 확인하는 중이에요.</p></div>
+          <button type="button" class="home-card-toggle" data-home-card-toggle="availability" aria-expanded="false">열기</button>
         </div>
         <div class="cal-windows" data-logfit="calendar-windows"></div>
       </section>
@@ -813,12 +837,13 @@ button{font-family:inherit;cursor:pointer}
     }
     if (typeof globalThis !== 'undefined') globalThis.LogFitPhotoRequest = { isRequest: classifyLogFitPhotoRequest };
 
-    function parseLogFitAppleHealthOcr(text) {
+    function parseLogFitAppleHealthOcr(text, fileName) {
       var source = String(text || '').replace(/\r/g, '');
+      var dateSource = source + '\n' + String(fileName || '');
       var lines = source.split(/\n+/).map(function (line) { return line.trim(); }).filter(Boolean);
       var number = function (pattern) { var match = source.match(pattern); return match ? Number(String(match[1]).replace(',', '.')) : null; };
       var activity = null;
-      var activityLine = lines.find(function (line) { return /실외\s*달리기|실내\s*달리기|달리기|러닝|걷기|근력|기능성|strength|cycling|running|walking|cycling/i.test(line) && !/거리|평균|시간|에너지|심박|pace|distance|duration/i.test(line); });
+      var activityLine = lines.find(function (line) { return /실외\s*달리기|실내\s*달리기|달리기|러닝|걷기|요가|필라테스|근력|기능성|strength|cycling|running|walking|yoga|pilates/i.test(line) && !/거리|평균|시간|에너지|심박|pace|distance|duration/i.test(line); });
       if (activityLine) activity = activityLine.replace(/^운동\s*[:：]?\s*/i, '').trim();
       var durationMin = null;
       var hourDuration = source.match(/(\d+)\s*시간\s*(?:(\d+)\s*분\s*)?(?:(\d+)\s*초)?/i);
@@ -842,8 +867,16 @@ button{font-family:inherit;cursor:pointer}
       }
       var paceMatch = source.match(/(?:평균\s*페이스|average\s*pace|pace)[^\n]*?(\d+)\s*(?:분|:|')\s*(\d+)\s*(?:초|")?\s*(?:\/\s*km|km)?/i);
       var pace = paceMatch ? Number(paceMatch[1]) * 60 + Number(paceMatch[2]) : null;
-      // OCR often garbles the trailing "일" (e.g. "11 월 19 (2)"), so the day marker is optional; ranges guard against noise.
-      var dateMatch = source.match(/(?:(20\d{2})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일?/);
+      // OCR may return Korean, slash-separated, or compact filename dates.
+      var dateMatch = dateSource.match(/(?:(20\d{2})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일?/);
+      if (!dateMatch) {
+        var separated = dateSource.match(/\b(20\d{2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})\b/);
+        if (separated) dateMatch = [separated[0], separated[1], separated[2], separated[3]];
+      }
+      if (!dateMatch) {
+        var compact = dateSource.match(/\b(20\d{2})(\d{2})(\d{2})(?:\.(?:png|jpe?g|webp))?\b/i);
+        if (compact) dateMatch = [compact[0], compact[1], compact[2], compact[3]];
+      }
       if (dateMatch && (Number(dateMatch[2]) < 1 || Number(dateMatch[2]) > 12 || Number(dateMatch[3]) < 1 || Number(dateMatch[3]) > 31)) dateMatch = null;
       var recordDate = null;
       if (dateMatch) {
@@ -1205,6 +1238,30 @@ button{font-family:inherit;cursor:pointer}
   function renderMemory(state) { var host=document.querySelector('[data-logfit="memory-rules"]'); if(!host)return; var rules=state.memory_rules||[]; host.innerHTML=rules.length?rules.map(function(r){return '<div class="m"><div class="r">'+esc(r.rule)+'<span>'+esc(r.since||'')+'</span></div><div class="f">'+esc(r.evidence||'')+'</div></div>';}).join(''):'<div class="empty">아직 학습된 선호가 없어요. 제안에 응답하면 여기에 쌓입니다.</div>'; }
   function renderBodyStats(state) { var host = document.querySelector('[data-logfit="body-stats"]'); if (!host) return; var v = (state.body_stats || []).slice(-1)[0]; if (!v) { host.innerHTML = '<div class="stat"><span class="k">체중</span><span class="v">데이터 없음</span></div><div class="stat"><span class="k">체지방률</span><span class="v">데이터 없음</span></div><div class="stat"><span class="k">근육량</span><span class="v">데이터 없음</span></div><p class="note">데이터 출처: 저장된 신체 기록 없음</p>'; return; } var updated = v.updated_at ? ' · 최종 업데이트 ' + time(v.updated_at) : ''; host.innerHTML = '<div class="stat"><span class="k">체중</span><span class="v">' + (v.weight_kg == null ? '데이터 없음' : v.weight_kg + '<small> kg</small>') + '</span></div><div class="stat"><span class="k">체지방률</span><span class="v">' + (v.body_fat_pct == null ? '데이터 없음' : v.body_fat_pct + '<small> %</small>') + '</span></div><div class="stat"><span class="k">근육량</span><span class="v">' + (v.muscle_kg == null ? '데이터 없음' : v.muscle_kg + '<small> kg</small>') + '</span></div><p class="note">데이터 출처: ' + esc(v.source || '확인된 신체 기록') + updated + '</p>'; }
   function bindWeekNavigation() { var previous = document.querySelector('[data-week-prev]'); var next = document.querySelector('[data-week-next]'); if (previous) previous.onclick = function () { selectedWeekOffset -= 1; load(); }; if (next) next.onclick = function () { selectedWeekOffset += 1; load(); }; }
+  function bindHomeCards() {
+    var panel = document.querySelector('[data-tab-panel="home"]');
+    var cards = panel ? panel.querySelectorAll('[data-home-card]') : [];
+    var toggles = panel ? panel.querySelectorAll('[data-home-card-toggle]') : [];
+    if (!panel || !cards.length) return;
+    var activate = function (name) {
+      panel.setAttribute('data-home-active', name);
+      Array.prototype.forEach.call(toggles, function (button) {
+        var active = button.getAttribute('data-home-card-toggle') === name;
+        button.setAttribute('aria-expanded', String(active));
+        button.textContent = active ? '닫기' : '열기';
+      });
+    };
+    Array.prototype.forEach.call(toggles, function (button) {
+      button.addEventListener('click', function () { activate(button.getAttribute('data-home-card-toggle')); });
+      button.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(button.getAttribute('data-home-card-toggle')); }
+      });
+    });
+    Array.prototype.forEach.call(cards, function (card) {
+      card.addEventListener('pointerenter', function (event) { if (event.pointerType !== 'touch') activate(card.getAttribute('data-home-card')); });
+    });
+    activate(panel.getAttribute('data-home-active') || 'coach');
+  }
   // 4-tab navigation: one panel visible at a time; the chosen tab survives reloads.
   function bindTabs() {
     var buttons = document.querySelectorAll('[data-tab]');
@@ -1282,26 +1339,30 @@ button{font-family:inherit;cursor:pointer}
       '<span>활동 에너지 <em>' + esc(value(record.calories, 'kcal')) + '</em></span>' +
       '<span>평균 심박수 <em>' + esc(value(record.heart_rate_avg, 'bpm')) + '</em></span>' + bodyPartHtml +
       '<label class="photo-field photo-note">메모<input data-photo-field="note" type="text" maxlength="200" placeholder="예: 하체 위주 · 컨디션 좋음" value="' + esc(record.note || '') + '"></label>' +
-      '<button type="button" data-logfit="photo-ocr-confirm">확인하고 저장</button>';
+      '<span class="photo-save-status" data-logfit="photo-save-status" aria-live="polite"></span><button type="button" data-logfit="photo-ocr-confirm">확인하고 저장</button>';
     preview.querySelectorAll('[data-photo-body-part]').forEach(function (button) {
       button.onclick = function () { readPhotoOcrFields(result, record); record.body_part = button.getAttribute('data-photo-body-part'); renderPhotoOcrResult(preview, record); };
     });
     var confirm = preview.querySelector('[data-logfit="photo-ocr-confirm"]');
+    var saveStatus = preview.querySelector('[data-logfit="photo-save-status"]');
     if (confirm) confirm.onclick = function () {
       readPhotoOcrFields(result, record);
-      if (!record.record_date) { if (statusNode) statusNode.textContent = '운동 날짜를 확인해야 저장할 수 있어요.'; return; }
-      if (/근력|기능성|strength/i.test(String(record.activity || '')) && !record.body_part) { if (statusNode) statusNode.textContent = '운동 부위를 먼저 선택해 주세요.'; return; }
+      if (!record.record_date) { if (statusNode) statusNode.textContent = '운동 날짜를 확인해야 저장할 수 있어요.'; if (saveStatus) saveStatus.textContent = '날짜를 확인해 주세요.'; return; }
+      if (/근력|기능성|strength/i.test(String(record.activity || '')) && !record.body_part) { if (statusNode) statusNode.textContent = '운동 부위를 먼저 선택해 주세요.'; if (saveStatus) saveStatus.textContent = '운동 부위를 선택해 주세요.'; return; }
       var normalized = { type: 'exercise', raw_text: record.raw_ocr_text || '운동 결과 사진', record_date: record.record_date, item: record.activity || '운동', exercise_type: record.activity || '운동', activity_name: record.activity || '운동', body_part: record.body_part || null, distance_km: record.distance_km, duration_min: record.duration_min, pace_sec_per_km: record.pace_sec_per_km, note: record.note || null, completion: 'completed', status: 'completed', source: 'photo_ocr', confirmation_status: 'confirmed' };
+      confirm.disabled = true;
+      confirm.textContent = '저장 중…';
+      if (saveStatus) saveStatus.textContent = '운동 기록을 저장하는 중이에요.';
       fetch(bridge + '/api/dashboard-records', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: normalized.raw_text, records: [normalized] }) })
         .then(function (response) { if (!response.ok) throw new Error('bridge_http_' + response.status); return response.json(); })
-        .then(function (resultValue) { if (resultValue.error) throw new Error(resultValue.error); if (statusNode) statusNode.textContent = resultValue.duplicate ? '이미 저장된 운동 기록이에요.' : '운동 기록을 저장했어요.'; confirm.disabled = true; })
-        .catch(function () { if (statusNode) statusNode.textContent = '저장하지 못했어요. LogFit 연결을 확인해 주세요.'; });
+        .then(function (resultValue) { if (resultValue.error) throw new Error(resultValue.error); if (statusNode) statusNode.textContent = resultValue.duplicate ? '이미 저장된 운동 기록이에요.' : '운동 기록을 저장했어요.'; if (saveStatus) saveStatus.textContent = resultValue.duplicate ? '이미 저장된 기록이에요.' : '저장 완료'; confirm.textContent = resultValue.duplicate ? '이미 저장됨' : '저장 완료'; })
+        .catch(function () { if (statusNode) statusNode.textContent = '저장하지 못했어요. LogFit 연결을 확인해 주세요.'; if (saveStatus) saveStatus.textContent = '저장 실패 · 다시 시도해 주세요.'; confirm.disabled = false; confirm.textContent = '다시 저장'; });
     };
   }
   function runLogFitPhotoOcr(file, onProgress) {
     if (typeof Tesseract === 'undefined' || !Tesseract.recognize) return Promise.reject(new Error('ocr_engine_unavailable'));
     return Tesseract.recognize(file, 'eng+kor', { logger: function (message) { if (onProgress) onProgress(message); } }).then(function (result) {
-      var parsed = parseLogFitAppleHealthOcr(result.data && result.data.text);
+      var parsed = parseLogFitAppleHealthOcr(result.data && result.data.text, file && file.name);
       parsed.raw_ocr_text = result.data && result.data.text || '';
       return parsed;
     });
@@ -1407,7 +1468,7 @@ button{font-family:inherit;cursor:pointer}
       recognition.start();
     };
   }
-  function bindAsk() { var input=document.getElementById('ask'); var form=document.querySelector('.ask'); if(form)form.addEventListener('submit',function(e){e.preventDefault();}); bindPhotoInput(); bindVoiceInput(); bindWeekNavigation(); bindTabs(); renderCalendarWindows(); }
+  function bindAsk() { var input=document.getElementById('ask'); var form=document.querySelector('.ask'); if(form)form.addEventListener('submit',function(e){e.preventDefault();}); bindPhotoInput(); bindVoiceInput(); bindWeekNavigation(); bindHomeCards(); bindTabs(); renderCalendarWindows(); }
   function load() { fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderStatus(s);renderAsk(s);renderLogs(s);renderNext(s);renderTodayRecords(s);renderWeek(s);renderBalance(s);renderSuggestions(s);renderMemory(s);renderBodyStats(s);}).catch(function(){}); }
   if (document.getElementById('ask')) {
     bindAsk(); load();

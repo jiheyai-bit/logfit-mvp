@@ -118,10 +118,11 @@ function json(res, status, body) {
 
 // Records the user confirmed in the dashboard input box, logged like a Telegram decision.
 function saveDashboardRecords(input) {
-  const classification = classifyInput(String(input && input.text || ''));
+  const records = (Array.isArray(input && input.records) ? input.records : []).filter((record) => record && !['planned', 'draft', 'uncertain'].includes(record.completion));
+  const photoOnly = records.length > 0 && records.every((record) => record.source === 'photo_ocr');
+  const classification = photoOnly ? { kind: 'record' } : classifyInput(String(input && input.text || ''));
   if (classification.kind === 'request') throw new Error('recommendation requests must use the suggestion approval flow');
   // Only completed activity becomes a record; plans go through saveDashboardPlan.
-  const records = (Array.isArray(input && input.records) ? input.records : []).filter((record) => record && !['planned', 'draft', 'uncertain'].includes(record.completion));
   if (!records.length) throw new Error('completed records are required');
   const state = readState();
   if (!Array.isArray(state.events)) state.events = [];
