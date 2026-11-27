@@ -32,6 +32,20 @@ function updateEvent(state, index, metadata) {
   events[index] = { ...events[index], metadata: { ...events[index].metadata, ...metadata } };
 }
 
+function rememberSuggestionChoice(state, option, now) {
+  if (!Array.isArray(state.memory_rules)) state.memory_rules = [];
+  const rule = `${option.activity} 제안 선호`;
+  const existing = state.memory_rules.find((item) => item.rule === rule);
+  if (existing) {
+    existing.evidence = `${existing.evidence || ''} · ${option.time} 승인`.replace(/^ · /, '');
+    existing.since = existing.since || now.toISOString().slice(0, 10);
+    return existing;
+  }
+  const memory = { id: `memory-${Date.now().toString(36)}`, rule, evidence: `${option.time} 운동 제안을 승인함`, since: now.toISOString().slice(0, 10) };
+  state.memory_rules.push(memory);
+  return memory;
+}
+
 function handleSuggestionResponse(reply, state, pending, now, options) {
   const choice = normalizeResponse(reply);
   const event = pending.event;
@@ -74,6 +88,7 @@ function handleSuggestionResponse(reply, state, pending, now, options) {
   suggestion.responded_at = now.toISOString();
   suggestion.response_sec = Math.max(0, Math.round((now - new Date(suggestion.created_at)) / 1000));
   suggestion.executed_action = { plan_item_id: itemId, cron_job_id: cronId };
+  rememberSuggestionChoice(state, option, now);
   updateEvent(state, pending.index, { status: 'executed', suggestion, plan: { plan_id: planId, items: plan.items } });
   const emoji = option.activity === '러닝' ? '🏃‍♀️' : option.activity === '요가' ? '🧘‍♀️' : '💪';
   return { status: 'accepted', state, message: `${emoji} ${option.date.slice(5).replace('-', '월 ')}일 ${option.time} ${option.activity}으로 정했어요. ${merge.merged ? '05:30' : option.time}에 알려드릴게요.`, merged: merge.merged };

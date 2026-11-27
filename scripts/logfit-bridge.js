@@ -62,6 +62,52 @@ function appendEvent(event) {
   return item;
 }
 
+async function ensureDashboardSuggestion(input = {}, dependencies = {}) {
+  const date = input.date || buildDashboardSuggestion.kstToday?.(input.now ? new Date(input.now) : new Date()) || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(input.now ? new Date(input.now) : new Date());
+  const state = readState();
+  const isAllowedTime = (time) => {
+    const match = String(time || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return false;
+    const minutes = Number(match[1]) * 60 + Number(match[2]);
+    return (minutes >= 390 && minutes < 420) || (minutes >= 1080 && minutes <= 1260);
+  };
+  const suggestionEntries = (state.events || []).map((event, index) => ({ event, index })).filter(({ event }) => {
+    const suggestion = event && event.metadata && event.metadata.suggestion;
+    return suggestion && suggestion.options && suggestion.options.some((option) => option.date === date);
+  });
+  const existingAllowed = suggestionEntries.find(({ event }) => event.metadata.suggestion.options.some((option) => isAllowedTime(option.time)));
+  if (existingAllowed) return { created: false, suggestion: existingAllowed.event.metadata.suggestion, date };
+  const existingEntry = suggestionEntries.find(({ event }) => event.metadata.suggestion.response === 'none' || event.metadata.suggestion.rejection_reason === 'work_hours_preference');
+  if (existingEntry) {
+    const existing = existingEntry.event.metadata.suggestion;
+    if ((existing.response !== 'none' && existing.rejection_reason !== 'work_hours_preference') || existing.options.some((option) => isAllowedTime(option.time))) return { created: false, suggestion: existing, date };
+    existing.response = 'rejected';
+    existing.responded_at = new Date().toISOString();
+    existing.rejection_reason = 'work_hours_preference';
+    existingEntry.event.metadata.status = 'rejected';
+    writeState(state);
+  }
+  const result = await buildDashboardSuggestion({ ...input, date, state }, dependencies);
+  const suggestion = { ...result.suggestion, suggestion_id: `suggestion-${date}-${Date.now().toString(36)}`, response: result.suggestion.response || 'none' };
+  if (!Array.isArray(suggestion.options) || !suggestion.options.length) return { ...result, created: false, suggestion, date };
+  const occurredAt = new Date().toISOString();
+  state.events.push({
+    event_id: `dashboard-suggestion-${Date.now().toString(36)}`,
+    schedule_id: 'dashboard-input',
+    event_type: 'decision_log',
+    channel: 'dashboard',
+    occurred_at: occurredAt,
+    metadata: {
+      kind: 'request',
+      status: 'awaiting_user_approval',
+      suggestion,
+      decision_log: { at: occurredAt, decision: 'request', inputs: { channel: 'dashboard', text: input.text || '오늘 운동 추천해줘' }, reason: 'daily_suggestion', tools: ['calendar', 'weather', 'recent_records', 'suggestion'], status: 'waiting' }
+    }
+  });
+  writeState(state);
+  return { ...result, created: true, suggestion, date };
+}
+
 function upsertPlan(plan) {
   if (!plan || !plan.plan_id) throw new Error('plan_id is required');
   const state = readState();
@@ -259,7 +305,7 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
     req.on('end', async () => {
       try {
         const value = JSON.parse(body || '{}');
-        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/dashboard-plan-changes' ? removeDashboardPlan(value) : req.url === '/api/dashboard-suggestions' ? await createDashboardSuggestion({ ...value, state: readState() }) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
+        const result = req.url === '/api/schedules' ? upsertSchedule(value) : req.url === '/api/events' ? appendEvent(value) : req.url === '/api/plans' ? upsertPlan(value) : req.url === '/api/dashboard-records' ? saveDashboardRecords(value) : req.url === '/api/dashboard-suggestions' ? await ensureDashboardSuggestion(value) : req.url === '/api/dashboard-plans' ? saveDashboardPlan(value) : req.url === '/api/dashboard-plan-changes' ? removeDashboardPlan(value) : req.url === '/api/responses' ? handleTelegramResponse(value.text || '', readState(), new Date(), { merge_weather: true, pending_id: value.pending_id || null, chat_id: value.chat_id || null }) : upsertCompletion(value);
         if (req.url === '/api/responses' && result && result.state && result.status !== 'no_pending' && result.status !== 'duplicate') writeState(result.state);
         json(res, 200, result);
       } catch (error) { json(res, 400, { error: error.message }); }
@@ -271,4 +317,4 @@ function startServer(port = Number(process.env.LOGFIT_BRIDGE_PORT || 8787)) {
 
 if (require.main === module) startServer();
 
-module.exports = { readState, writeState, upsertSchedule, appendEvent, saveDashboardRecords, saveDashboardPlan, removeDashboardPlan, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };
+module.exports = { readState, writeState, upsertSchedule, appendEvent, ensureDashboardSuggestion, saveDashboardRecords, saveDashboardPlan, removeDashboardPlan, upsertPlan, upsertBodyStats, upsertCompletion, startServer, statePath };

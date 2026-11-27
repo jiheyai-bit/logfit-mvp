@@ -1469,7 +1469,23 @@ button{font-family:inherit;cursor:pointer}
     };
   }
   function bindAsk() { var input=document.getElementById('ask'); var form=document.querySelector('.ask'); if(form)form.addEventListener('submit',function(e){e.preventDefault();}); bindPhotoInput(); bindVoiceInput(); bindWeekNavigation(); bindHomeCards(); bindTabs(); renderCalendarWindows(); }
-  function load() { fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderStatus(s);renderAsk(s);renderLogs(s);renderNext(s);renderTodayRecords(s);renderWeek(s);renderBalance(s);renderSuggestions(s);renderMemory(s);renderBodyStats(s);}).catch(function(){}); }
+  var suggestionRequestInFlight = false;
+  function ensureTodaySuggestion(state) {
+    if (suggestionRequestInFlight) return;
+    var today = getKstDate(new Date());
+    var hasToday = getEvents(state).some(function (event) {
+      var suggestion = event.metadata && event.metadata.suggestion;
+      return suggestion && (suggestion.options || []).some(function (option) { return option.date === today; });
+    });
+    if (hasToday) return;
+    suggestionRequestInFlight = true;
+    fetch(bridge + '/api/dashboard-suggestions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '오늘 운동 추천해줘', date: today }) })
+      .then(function (response) { if (!response.ok) throw new Error('suggestion_http_' + response.status); return response.json(); })
+      .then(function (result) { if (result && result.created) load(); })
+      .catch(function () {})
+      .then(function () { suggestionRequestInFlight = false; });
+  }
+  function load() { fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderStatus(s);renderAsk(s);renderLogs(s);renderNext(s);renderTodayRecords(s);renderWeek(s);renderBalance(s);renderSuggestions(s);renderMemory(s);renderBodyStats(s);ensureTodaySuggestion(s);}).catch(function(){}); }
   if (document.getElementById('ask')) {
     bindAsk(); load();
     // Live refresh so Telegram and cron changes appear without reloading the page.

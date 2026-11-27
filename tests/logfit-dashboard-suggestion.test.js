@@ -17,7 +17,7 @@ const { createDashboardSuggestion } = require('../scripts/logfit-dashboard-sugge
   assert.strictEqual(result.suggestion.options.length, 2);
   assert.match(result.suggestion.reason, /최근 7일 횟수/);
   assert.strictEqual(result.suggestion.options[0].date, '2026-11-17');
-  assert.strictEqual(result.suggestion.options[0].time, '07:30');
-  assert.notStrictEqual(result.suggestion.options[0].time, '06:00');
+  assert.strictEqual(result.suggestion.options[0].time, '18:30');
+  assert.notStrictEqual(result.suggestion.options[0].time, '13:00');
   console.log('PASS dashboard suggestion uses recent records, calendar, weather, and approval gate');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

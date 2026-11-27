@@ -61,8 +61,14 @@ function buildPlanSuggestion(context = {}) {
   const date = context.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
   const calendar = context.calendar;
   const forecast = context.forecast;
-  const windows = calendar && Array.isArray(calendar.windows) && calendar.windows.length ? calendar.windows : [{ start: '06:00', end: '06:30' }, { start: '07:30', end: '08:00' }];
-  const selectedWindows = windows.slice().sort((a, b) => (a.start === '06:00' ? -1 : b.start === '06:00' ? 1 : a.start.localeCompare(b.start)));
+  const windows = calendar && Array.isArray(calendar.windows) && calendar.windows.length ? calendar.windows : [{ start: '06:30', end: '07:00' }, { start: '18:30', end: '19:00' }];
+  const selectedWindows = windows.slice().sort((a, b) => (a.start === '06:30' ? -1 : b.start === '06:30' ? 1 : a.start.localeCompare(b.start)));
+  // User's workday is 09:00–18:00; prefer the early 06:30 slot or evening exercise.
+  const preferredWindows = selectedWindows.filter((window) => {
+    const start = timeMinutes(window.start);
+    return start !== null && ((start >= 390 && start < 420) || (start >= 1080 && start <= 1260));
+  });
+  const candidateWindows = preferredWindows.length ? preferredWindows : [{ start: '06:30', end: '07:00' }, { start: '18:30', end: '19:00' }];
   const recentRecords = Array.isArray(context.recentRecords) ? context.recentRecords : [];
   const counts = recentActivityCounts(recentRecords);
   const safetyConcern = hasSafetyConcern(context.inputText || context.user_input);
@@ -83,9 +89,9 @@ function buildPlanSuggestion(context = {}) {
   const now = context.now ? new Date(context.now) : new Date();
   const nowKst = kstDateAndMinutes(now);
   const isToday = date === nowKst.date;
-  const futureWindows = selectedWindows.filter((window) => !isToday || timeMinutes(window.start) === null || timeMinutes(window.start) >= nowKst.minutes);
-  const usableWindows = futureWindows.length ? futureWindows : selectedWindows.filter((window) => timeMinutes(window.start) === null || timeMinutes(window.start) >= nowKst.minutes);
-  const selected = usableWindows.length ? usableWindows : [{ start: '08:00', end: '08:30' }, { start: '09:00', end: '09:30' }];
+  const futureWindows = candidateWindows.filter((window) => !isToday || timeMinutes(window.start) === null || timeMinutes(window.start) >= nowKst.minutes);
+  const usableWindows = futureWindows.length ? futureWindows : candidateWindows.filter((window) => timeMinutes(window.start) === null || timeMinutes(window.start) >= nowKst.minutes);
+  const selected = usableWindows.length ? usableWindows : [{ start: '06:30', end: '07:00' }, { start: '18:30', end: '19:00' }];
   const primaryWindow = selected[0];
   const alternative = primary.activity === '러닝' ? { activity: '요가', body_part: null, indoor: true, emoji: '🧘‍♀️' } : { activity: '러닝', body_part: null, indoor: false, emoji: '🏃‍♀️' };
   const options = [primary, alternative].map((item, index) => ({
