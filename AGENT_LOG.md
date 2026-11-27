@@ -892,3 +892,29 @@
 - 승인 후 승인 대기 항목 0건을 확인했다.
 - 커밋·push·PR은 실행하지 않았다.
 
+## 2026-11-28 — 06:00 Telegram 운동 제안과 PWA push 준비
+
+### Telegram
+
+- 매일 06:00 KST에 오늘 운동 제안을 생성하는 무에이전트 스크립트를 추가했다.
+- Telegram 메시지에는 1안·대안·근거·승인/대안/거절 응답 문구를 포함한다.
+- Cron ID: `1776aa1a1c42`
+- 전달 대상: `telegram:8728656188`
+- 다음 실행: `2026-11-29T06:00:00+09:00`
+- 현재 Cron은 등록만 검증했으며, 미래 실행을 임의로 앞당겨 발송하지 않았다.
+
+### PWA push
+
+- Telegram과 PWA가 같은 suggestion payload를 사용하도록 공통 payload builder를 추가했다.
+- Service Worker에 `push` 수신과 `notificationclick`으로 코칭 화면을 여는 처리를 추가했다.
+- 실제 iPhone push 수신은 HTTPS 설치, 알림 권한, PushSubscription 저장, VAPID/Web Push 발송 서버가 추가로 필요하다.
+- 따라서 현재는 Telegram 자동 발송이 운영 경로이고, PWA push는 수신 셸과 payload 계약까지 준비된 상태다.
+
+### 검증
+
+- 일일 제안 Telegram·Web Push payload 테스트 — PASS.
+- PWA push·notificationclick 구조 테스트 — PASS.
+- 전체 `tests/*.test.js`, JavaScript 문법 검사, `git diff --check` — PASS.
+- Cron 목록에서 06:00 스케줄·Telegram 대상·Gateway 실행 상태 확인.
+- 커밋·push·PR은 실행하지 않았다.
+

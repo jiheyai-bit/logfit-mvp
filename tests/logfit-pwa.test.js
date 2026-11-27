@@ -25,6 +25,8 @@ assert.match(serviceWorker, /logfit-shell-[a-z0-9-]+/i);
 assert.match(serviceWorker, /addEventListener\(['"]install['"]/);
 assert.match(serviceWorker, /addEventListener\(['"]activate['"]/);
 assert.match(serviceWorker, /addEventListener\(['"]fetch['"]/);
+assert.match(serviceWorker, /addEventListener\(['"]push['"]/);
+assert.match(serviceWorker, /addEventListener\(['"]notificationclick['"]/);
 assert.match(serviceWorker, /request\.mode === ['"]navigate['"]/);
 assert.match(html, /navigator\.serviceWorker\.register\(['"]\.\/service-worker\.js['"]\)/);
 assert.match(html, /typeof navigator !== ['"]undefined['"] && ['"]serviceWorker['"] in navigator/);

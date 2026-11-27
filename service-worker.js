@@ -61,3 +61,27 @@ self.addEventListener('fetch', (event) => {
     }))
   );
 });
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (_) { payload = { body: event.data ? event.data.text() : '' }; }
+  const options = {
+    body: payload.body || '오늘의 운동 제안을 확인해 주세요.',
+    icon: payload.icon || './assets/icons/icon-192.png',
+    badge: payload.badge || './assets/icons/icon-192.png',
+    tag: payload.tag || 'logfit-suggestion',
+    data: payload.data || {},
+    actions: payload.actions || [{ action: 'open-coach', title: '제안 확인' }]
+  };
+  event.waitUntil(self.registration.showNotification(payload.title || 'LogFit', options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = event.notification.data && event.notification.data.url || './index.html';
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    const existing = clientList.find((client) => 'focus' in client);
+    if (existing) { existing.navigate(target); return existing.focus(); }
+    return clients.openWindow(target);
+  }));
+});
