@@ -65,6 +65,18 @@ function appendEvent(event) {
 async function ensureDashboardSuggestion(input = {}, dependencies = {}) {
   const date = input.date || buildDashboardSuggestion.kstToday?.(input.now ? new Date(input.now) : new Date()) || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(input.now ? new Date(input.now) : new Date());
   const state = readState();
+  const stalePending = (state.events || []).filter((event) => {
+    const suggestion = event && event.metadata && event.metadata.suggestion;
+    return suggestion && suggestion.response === 'none' && Array.isArray(suggestion.options) && suggestion.options.length && suggestion.options.every((option) => String(option.date || '') < date);
+  });
+  stalePending.forEach((event) => {
+    const suggestion = event.metadata.suggestion;
+    suggestion.response = 'rejected';
+    suggestion.responded_at = new Date().toISOString();
+    suggestion.rejection_reason = 'expired';
+    event.metadata.status = 'expired';
+  });
+  if (stalePending.length) writeState(state);
   const isAllowedTime = (time) => {
     const match = String(time || '').match(/^(\d{1,2}):(\d{2})$/);
     if (!match) return false;
@@ -75,6 +87,18 @@ async function ensureDashboardSuggestion(input = {}, dependencies = {}) {
     const suggestion = event && event.metadata && event.metadata.suggestion;
     return suggestion && suggestion.options && suggestion.options.some((option) => option.date === date);
   });
+  const invalidPending = suggestionEntries.filter(({ event }) => {
+    const suggestion = event.metadata.suggestion;
+    return suggestion.response === 'none' && !suggestion.options.some((option) => isAllowedTime(option.time));
+  });
+  invalidPending.forEach(({ event }) => {
+    const suggestion = event.metadata.suggestion;
+    suggestion.response = 'rejected';
+    suggestion.responded_at = new Date().toISOString();
+    suggestion.rejection_reason = 'work_hours_preference';
+    event.metadata.status = 'rejected';
+  });
+  if (invalidPending.length) writeState(state);
   const existingAllowed = suggestionEntries.find(({ event }) => event.metadata.suggestion.options.some((option) => isAllowedTime(option.time)));
   if (existingAllowed) return { created: false, suggestion: existingAllowed.event.metadata.suggestion, date };
   const existingEntry = suggestionEntries.find(({ event }) => event.metadata.suggestion.response === 'none' || event.metadata.suggestion.rejection_reason === 'work_hours_preference');
