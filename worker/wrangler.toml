@@ -1,8 +1,16 @@
 name = "logfit-sync"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+workers_dev = false
 
-# `npx wrangler kv namespace create LOGFIT_KV` 실행 후 출력된 id로 교체하세요.
+routes = [
+  { pattern = "logfit.jiheylab.com", custom_domain = true }
+]
+
+# build.sh가 저장소 루트의 PWA 파일을 public/으로 복사한다. 배포 전 실행 필요.
+[assets]
+directory = "./public"
+
 [[kv_namespaces]]
 binding = "LOGFIT_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "c8871ee5ef9444faa67b0f93b39910e6"

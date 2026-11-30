@@ -351,7 +351,7 @@ button{font-family:inherit;cursor:pointer}
       </section>
       <section class="card">
         <div class="card-head"><div><h2>서버 동기화</h2><p class="sub">Cloudflare Worker로 기록·일정 동기화</p></div></div>
-        <label>서버 주소<input id="logfit-sync-endpoint" type="url" placeholder="https://logfit-sync.계정.workers.dev" autocomplete="off"></label>
+        <label>서버 주소<input id="logfit-sync-endpoint" type="url" placeholder="비워두면 현재 도메인 사용" autocomplete="off"></label>
         <label>동기화 토큰<input id="logfit-sync-token" type="password" placeholder="SYNC_TOKEN 값" autocomplete="off"></label>
         <div class="review-actions">
           <button type="button" class="secondary" id="logfit-sync-save-btn">설정 저장</button>
@@ -1520,8 +1520,14 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   function saveConfig(config) {
     try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (error) {}
   }
+  // 서버 주소가 비어 있으면 현재 접속 도메인(동일 오리진 Worker)을 사용한다.
+  function resolveEndpoint(config) {
+    if (config.endpoint) return String(config.endpoint).replace(/\/+$/, '');
+    if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) return location.origin;
+    return '';
+  }
   function isReady(config) {
-    return Boolean(config.endpoint && config.token);
+    return Boolean(resolveEndpoint(config) && config.token);
   }
   function setStatus(text) {
     var node = document.getElementById('logfit-sync-status');
@@ -1546,7 +1552,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var config = loadConfig();
     if (!isReady(config) || typeof fetch !== 'function') return Promise.resolve(null);
     setStatus('동기화 중…');
-    var endpoint = String(config.endpoint).replace(/\/+$/, '') + '/api/records';
+    var endpoint = resolveEndpoint(config) + '/api/records';
     return fetch(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-logfit-token': config.token },
@@ -1585,7 +1591,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       var next = { endpoint: endpointInput.value.trim(), token: tokenInput.value.trim() };
       saveConfig(next);
       if (isReady(next)) { setStatus('설정 저장됨. 동기화를 시작합니다…'); window.logfitSyncPull(); }
-      else setStatus('서버 주소와 토큰을 모두 입력해 주세요.');
+      else setStatus('동기화 토큰을 입력해 주세요. (서버 주소는 비우면 현재 도메인 사용)');
     });
     nowButton.addEventListener('click', function () { window.logfitSyncPull(); });
   }
