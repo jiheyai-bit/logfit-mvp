@@ -349,6 +349,16 @@ button{font-family:inherit;cursor:pointer}
           <button type="button" class="csv-btn" data-export>CSV 내보내기</button>
         </div>
       </section>
+      <section class="card">
+        <div class="card-head"><div><h2>서버 동기화</h2><p class="sub">Cloudflare Worker로 기록·일정 동기화</p></div></div>
+        <label>서버 주소<input id="logfit-sync-endpoint" type="url" placeholder="https://logfit-sync.계정.workers.dev" autocomplete="off"></label>
+        <label>동기화 토큰<input id="logfit-sync-token" type="password" placeholder="SYNC_TOKEN 값" autocomplete="off"></label>
+        <div class="review-actions">
+          <button type="button" class="secondary" id="logfit-sync-save-btn">설정 저장</button>
+          <button type="button" class="csv-btn" id="logfit-sync-now-btn">지금 동기화</button>
+        </div>
+        <p class="muted" id="logfit-sync-status">동기화가 아직 설정되지 않았습니다.</p>
+      </section>
     </section>
   </main>
 
@@ -669,6 +679,7 @@ button{font-family:inherit;cursor:pointer}
       var index = existing.findIndex(function (item) { return item.schedule_id === schedule.schedule_id; });
       if (index >= 0) existing[index] = schedule; else existing.push(schedule);
       localStorage.setItem(key, JSON.stringify(existing));
+      if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
       return existing;
     }
 
@@ -979,6 +990,7 @@ button{font-family:inherit;cursor:pointer}
       });
       var saved = existing.concat(confirmed);
       localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(saved));
+      if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
       return saved;
     }
 
@@ -1084,7 +1096,7 @@ button{font-family:inherit;cursor:pointer}
         document.getElementById('logfit-review').classList.add('hidden'); input.value = ''; renderLogFitDashboard();
       });
       document.getElementById('logfit-review-list').addEventListener('click', function (event) { var button = event.target.closest('[data-remove-review]'); if (!button) return; logFitDraftRecords.splice(Number(button.getAttribute('data-remove-review')), 1); renderReviewRecords(logFitDraftRecords); });
-      document.getElementById('logfit-export-btn').addEventListener('click', logFitDownloadCsv); loadLogFitBridgeRecords().then(function (records) { renderLogFitDashboard(records); }); loadLogFitCalendarWindows();
+      document.getElementById('logfit-export-btn').addEventListener('click', logFitDownloadCsv); loadLogFitBridgeRecords().then(function (records) { renderLogFitDashboard(records); if (typeof window.logfitSyncPull === 'function') return window.logfitSyncPull(); return null; }).then(function (merged) { if (Array.isArray(merged)) renderLogFitDashboard(); }); loadLogFitCalendarWindows();
     }
 
 </script>
@@ -1493,6 +1505,94 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     console.warn('LogFit PWA service worker registration failed', error);
   });
 }
+</script>
+
+<script>
+// 서버 동기화: Cloudflare Worker(logfit-sync)와 기록·일정을 주고받는다.
+(function () {
+  'use strict';
+  var CONFIG_KEY = 'logfit.sync.v1';
+  var pushTimer = null;
+
+  function loadConfig() {
+    try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null') || {}; } catch (error) { return {}; }
+  }
+  function saveConfig(config) {
+    try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (error) {}
+  }
+  function isReady(config) {
+    return Boolean(config.endpoint && config.token);
+  }
+  function setStatus(text) {
+    var node = document.getElementById('logfit-sync-status');
+    if (node) node.textContent = text;
+  }
+  function collectLocal() {
+    var records = [];
+    var schedules = [];
+    try { records = JSON.parse(localStorage.getItem('logfit.records.v1') || '[]'); } catch (error) {}
+    try { schedules = JSON.parse(localStorage.getItem('logfit.schedules.v1') || '[]'); } catch (error) {}
+    return { records: Array.isArray(records) ? records : [], schedules: Array.isArray(schedules) ? schedules : [] };
+  }
+  function applyMerged(state) {
+    try {
+      if (state && Array.isArray(state.records)) localStorage.setItem('logfit.records.v1', JSON.stringify(state.records));
+      if (state && Array.isArray(state.schedules)) localStorage.setItem('logfit.schedules.v1', JSON.stringify(state.schedules));
+    } catch (error) {}
+  }
+
+  // 로컬 상태를 올리고 서버가 병합한 전체 상태를 받아 저장한다.
+  window.logfitSyncPull = function () {
+    var config = loadConfig();
+    if (!isReady(config) || typeof fetch !== 'function') return Promise.resolve(null);
+    setStatus('동기화 중…');
+    var endpoint = String(config.endpoint).replace(/\/+$/, '') + '/api/records';
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-logfit-token': config.token },
+      body: JSON.stringify(collectLocal())
+    }).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    }).then(function (state) {
+      applyMerged(state);
+      setStatus('동기화 완료 · ' + new Date().toLocaleTimeString('ko-KR') + ' · 기록 ' + (state.records || []).length + '건 · 일정 ' + (state.schedules || []).length + '건');
+      return Array.isArray(state.records) ? state.records : [];
+    }).catch(function (error) {
+      setStatus('동기화 실패: ' + error.message + ' (서버 주소·토큰을 확인하세요)');
+      return null;
+    });
+  };
+
+  // 저장 직후 호출되는 훅: 잦은 저장을 1.5초로 묶어서 전송
+  window.logfitSyncQueuePush = function () {
+    if (!isReady(loadConfig())) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { window.logfitSyncPull(); }, 1500);
+  };
+
+  function initSyncSettings() {
+    var endpointInput = document.getElementById('logfit-sync-endpoint');
+    var tokenInput = document.getElementById('logfit-sync-token');
+    var saveButton = document.getElementById('logfit-sync-save-btn');
+    var nowButton = document.getElementById('logfit-sync-now-btn');
+    if (!endpointInput || !tokenInput || !saveButton || !nowButton) return;
+    var config = loadConfig();
+    endpointInput.value = config.endpoint || '';
+    tokenInput.value = config.token || '';
+    if (isReady(config)) setStatus('동기화 설정됨 · ' + config.endpoint);
+    saveButton.addEventListener('click', function () {
+      var next = { endpoint: endpointInput.value.trim(), token: tokenInput.value.trim() };
+      saveConfig(next);
+      if (isReady(next)) { setStatus('설정 저장됨. 동기화를 시작합니다…'); window.logfitSyncPull(); }
+      else setStatus('서버 주소와 토큰을 모두 입력해 주세요.');
+    });
+    nowButton.addEventListener('click', function () { window.logfitSyncPull(); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSyncSettings);
+  else initSyncSettings();
+})();
 </script>
 
 </body>

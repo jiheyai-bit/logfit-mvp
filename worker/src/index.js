@@ -1,0 +1,93 @@
+const STATE_KEY = 'state.v1';
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+
+function corsHeaders() {
+  return {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,OPTIONS',
+    'access-control-allow-headers': 'content-type,x-logfit-token',
+    'access-control-max-age': '86400',
+  };
+}
+
+function jsonResponse(body, status, extra) {
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: Object.assign({}, JSON_HEADERS, corsHeaders(), extra || {}),
+  });
+}
+
+// 같은 id는 클라이언트가 보낸 쪽으로 덮어쓰는 union 병합.
+// 삭제는 전파되지 않는다(MVP 단계에서는 기록 삭제가 서버에 반영되지 않음).
+function mergeById(existing, incoming, idField) {
+  const map = new Map();
+  for (const item of Array.isArray(existing) ? existing : []) {
+    if (item && item[idField]) map.set(item[idField], item);
+  }
+  for (const item of Array.isArray(incoming) ? incoming : []) {
+    if (item && item[idField]) map.set(item[idField], item);
+  }
+  return Array.from(map.values());
+}
+
+async function loadState(env) {
+  try {
+    const raw = await env.LOGFIT_KV.get(STATE_KEY);
+    const state = raw ? JSON.parse(raw) : null;
+    if (state && typeof state === 'object') {
+      return {
+        records: Array.isArray(state.records) ? state.records : [],
+        schedules: Array.isArray(state.schedules) ? state.schedules : [],
+        updated_at: state.updated_at || null,
+      };
+    }
+  } catch (error) {
+    // 손상된 state는 빈 상태로 대체
+  }
+  return { records: [], schedules: [], updated_at: null };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+
+    if (url.pathname === '/api/health') {
+      return jsonResponse({ ok: true, now: new Date().toISOString() });
+    }
+
+    if (url.pathname !== '/api/records') {
+      return jsonResponse({ error: 'not_found' }, 404);
+    }
+
+    const token = request.headers.get('x-logfit-token');
+    if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
+      return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    const state = await loadState(env);
+
+    if (request.method === 'POST') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (error) {
+        return jsonResponse({ error: 'invalid_json' }, 400);
+      }
+      state.records = mergeById(state.records, body.records, 'id');
+      state.schedules = mergeById(state.schedules, body.schedules, 'schedule_id');
+      state.updated_at = new Date().toISOString();
+      await env.LOGFIT_KV.put(STATE_KEY, JSON.stringify(state));
+      return jsonResponse(state);
+    }
+
+    if (request.method === 'GET') {
+      return jsonResponse(state);
+    }
+
+    return jsonResponse({ error: 'method_not_allowed' }, 405);
+  },
+};
