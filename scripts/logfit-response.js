@@ -5,7 +5,9 @@ const { mergeNotification } = require('./logfit-plan-chain');
 function normalizeResponse(text) {
   const value = String(text || '').trim();
   if (/^1안\s*(승인|선택)|^1\s*안\s*(승인|선택)|^승인$/.test(value)) return { kind: 'approve', index: 0 };
-  if (/^대안\s*(선택|승인)|^2안\s*(선택|승인)/.test(value)) return { kind: 'approve', index: 1 };
+  const numbered = value.match(/^(\d+)\s*안\s*(승인|선택)/);
+  if (numbered) return { kind: 'approve', index: Number(numbered[1]) - 1 };
+  if (/^대안\s*(선택|승인)/.test(value)) return { kind: 'approve', index: 1 };
   if (/^거절|^싫어|^취소해/.test(value)) return { kind: 'reject' };
   if (/^저장|^확인|^응/.test(value)) return { kind: 'save' };
   if (/^수정|^바꿔/.test(value)) return { kind: 'edit' };
@@ -59,7 +61,11 @@ function handleSuggestionResponse(reply, state, pending, now, options) {
     suggestion.response_sec = Math.max(0, Math.round((now - new Date(suggestion.created_at)) / 1000));
     suggestion.rejection_count = rejectionCount;
     if (rejectionCount === 1) {
-      const reoffer = { ...event, event_id: `event-${Date.now().toString(36)}`, metadata: { ...metadata, status: 'awaiting_user_approval', suggestion: { ...suggestion, suggestion_id: `${suggestion.suggestion_id || 'suggestion'}-retry`, response: 'none', responded_at: null, response_sec: null, executed_action: null } } };
+      // 재제안은 거절된 1안 대신 다른 선택지를 앞세운다 ("다른 선택지" 약속과 일치).
+      const rotatedOptions = Array.isArray(suggestion.options) && suggestion.options.length > 1
+        ? suggestion.options.slice(1).concat(suggestion.options[0])
+        : suggestion.options;
+      const reoffer = { ...event, event_id: `event-${Date.now().toString(36)}`, metadata: { ...metadata, status: 'awaiting_user_approval', suggestion: { ...suggestion, suggestion_id: `${suggestion.suggestion_id || 'suggestion'}-retry`, options: rotatedOptions, response: 'none', responded_at: null, response_sec: null, executed_action: null } } };
       state.events.push(reoffer);
       return { status: 'reoffered', state, message: '알겠어요. 다른 선택지를 한 번만 더 제안할게요.' };
     }

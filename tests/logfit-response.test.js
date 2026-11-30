@@ -31,9 +31,22 @@ const alternative = handleTelegramResponse('대안 선택', { events: [suggestio
 assert.strictEqual(alternative.state.plans[0].items[0].activity, '요가');
 assert.match(alternative.message, /🧘‍♀️.*19:30/);
 
+const numbered = handleTelegramResponse('2안 승인', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), {
+  registerCron: () => 'cron-plan-3'
+});
+assert.strictEqual(numbered.status, 'accepted');
+assert.strictEqual(numbered.state.plans[0].items[0].activity, '요가');
+
+const missingOption = handleTelegramResponse('3안 승인', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), { registerCron: () => 'unused' });
+assert.strictEqual(missingOption.status, 'unhandled');
+assert.match(missingOption.message, /찾지 못했어요/);
+
 const firstReject = handleTelegramResponse('거절', { events: [suggestionEvent()], plans: [] }, new Date('2026-11-05T00:00:12.000Z'), { registerCron: () => 'unused' });
 assert.strictEqual(firstReject.status, 'reoffered');
 assert.strictEqual(firstReject.state.events.length, 2);
+// 재제안은 거절된 1안 대신 다른 선택지를 앞세운다.
+assert.strictEqual(firstReject.state.events[1].metadata.suggestion.options[0].activity, '요가');
+assert.strictEqual(firstReject.state.events[1].metadata.suggestion.options[1].activity, '러닝');
 const secondReject = handleTelegramResponse('거절', firstReject.state, new Date('2026-11-05T00:01:12.000Z'), { registerCron: () => 'unused' });
 assert.strictEqual(secondReject.status, 'rejected');
 assert.match(secondReject.message, /종료/);
