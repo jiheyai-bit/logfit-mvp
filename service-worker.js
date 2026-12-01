@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'logfit-shell-v4';
+const CACHE_NAME = 'logfit-shell-v5';
 const APP_SHELL = [
   './',
   './index.html',

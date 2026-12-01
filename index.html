@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LogFit">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <title>LogFit 코치 대시보드</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -234,22 +236,15 @@ button{font-family:inherit;cursor:pointer}
   .log-grid,.mem{grid-template-columns:1fr}
   .week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
   .day .plan,.day .act{font-size:10px}
-  .home-panel{position:relative;min-height:calc(100svh - 300px);overflow:hidden;gap:0;padding-bottom:8px}
-  .home-panel .home-card{position:absolute;left:0;right:0;margin:0;max-height:70px;overflow:hidden;transition:top .28s ease,max-height .28s ease,transform .28s ease,box-shadow .28s ease;z-index:4}
-  .home-panel .home-card[data-home-card="coach"]{top:0}
-  .home-panel .home-card[data-home-card="avatar"]{top:78px}
-  .home-panel .home-card[data-home-card="aicoach"]{top:156px}
-  .home-panel .home-card[data-home-card="today"]{top:234px}
-  .home-panel .home-card[data-home-card="availability"]{top:312px}
-  .home-panel[data-home-active="coach"] .home-card[data-home-card="coach"],
-  .home-panel[data-home-active="avatar"] .home-card[data-home-card="avatar"],
-  .home-panel[data-home-active="aicoach"] .home-card[data-home-card="aicoach"],
-  .home-panel[data-home-active="today"] .home-card[data-home-card="today"],
-  .home-panel[data-home-active="availability"] .home-card[data-home-card="availability"]{top:0;bottom:8px;max-height:none;overflow-y:auto;z-index:5;transform:translateY(-8px);box-shadow:0 18px 36px rgba(17,24,39,.2)}
-  .home-panel .home-card:not([data-home-card="coach"]){padding-top:14px;padding-bottom:14px}
+  /* 모바일: 아코디언 대신 카드를 세로로 쌓고 페이지 스크롤을 쓴다 */
+  .home-panel{gap:12px;padding-bottom:8px}
+  .home-panel .home-card{margin:0}
+  .home-panel .home-card-toggle{display:none}
   .home-panel .next{padding:20px}
   .home-panel .next .next-body{padding-top:12px}
-  .home-panel .home-card-toggle{font-size:10px;padding:6px 9px}
+  .ask{padding:14px 12px 12px 16px}
+  .ask input{font-size:16px}
+  .ask .mic,.ask .photo-trigger{width:42px;height:42px}
   .ask-line{flex-wrap:wrap}
   .ask label{flex:0 0 100%}
   .tabbar{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
