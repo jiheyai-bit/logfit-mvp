@@ -111,7 +111,8 @@ async function ensureDashboardSuggestion(input = {}, dependencies = {}) {
     existingEntry.event.metadata.status = 'rejected';
     writeState(state);
   }
-  const result = await buildDashboardSuggestion({ ...input, date, state }, dependencies);
+  // 호출자가 날씨 조회를 넘기지 않으면 Open-Meteo 기본 구현을 쓴다 (대시보드·데일리 cron 경로).
+  const result = await buildDashboardSuggestion({ ...input, date, state }, { getWeather: fetchDashboardWeather, ...dependencies });
   const suggestion = { ...result.suggestion, suggestion_id: `suggestion-${date}-${Date.now().toString(36)}`, response: result.suggestion.response || 'none' };
   if (!Array.isArray(suggestion.options) || !suggestion.options.length) return { ...result, created: false, suggestion, date };
   const occurredAt = new Date().toISOString();
@@ -275,7 +276,7 @@ async function fetchDashboardWeather(date, window) {
   try {
     const target = `${date}T${window && window.start || '06:00'}`;
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=37.5283&longitude=126.9349&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,wind_speed_10m,cloud_cover&timezone=Asia%2FSeoul&forecast_days=3';
-    const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!response.ok) return null;
     const data = await response.json();
     const index = (data.hourly.time || []).findIndex((value) => String(value).slice(0, 13) === target.slice(0, 13));
