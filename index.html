@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b8</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -424,6 +424,23 @@ button{font-family:inherit;cursor:pointer}
     <button type="button" data-tab="settings" aria-selected="false"><span class="ic">⚙️</span>설정</button>
   </nav>
 </div>
+
+<script>
+// 탭 전환 비상용: 다른 스크립트가 실패해도 탭은 항상 동작하도록 문서 위임으로 처리
+(function () {
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    while (target && target !== document && !(target.getAttribute && target.getAttribute('data-tab'))) target = target.parentNode;
+    if (!target || target === document) return;
+    var name = target.getAttribute('data-tab');
+    var panels = document.querySelectorAll('[data-tab-panel]');
+    for (var i = 0; i < panels.length; i += 1) panels[i].hidden = panels[i].getAttribute('data-tab-panel') !== name;
+    var buttons = document.querySelectorAll('[data-tab]');
+    for (var j = 0; j < buttons.length; j += 1) buttons[j].setAttribute('aria-selected', String(buttons[j].getAttribute('data-tab') === name));
+    try { localStorage.setItem('logfit.ui.tab', name); } catch (error) {}
+  }, true);
+})();
+</script>
 
 <script>
     'use strict';
