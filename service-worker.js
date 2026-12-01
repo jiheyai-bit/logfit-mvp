@@ -1,10 +1,11 @@
 'use strict';
 
-const CACHE_NAME = 'logfit-shell-v2';
+const CACHE_NAME = 'logfit-shell-v3';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './scripts/logfit-avatar.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png'
 ];

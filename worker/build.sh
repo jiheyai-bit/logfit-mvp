@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 rm -rf public
 mkdir -p public
 cp ../index.html ../manifest.webmanifest ../service-worker.js public/
-mkdir -p public/assets
+mkdir -p public/assets public/scripts
 cp -r ../assets/icons public/assets/
+cp ../scripts/logfit-avatar.js public/scripts/
 echo "public/ 준비 완료:"
 find public -type f | sort

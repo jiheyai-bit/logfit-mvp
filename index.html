@@ -107,6 +107,17 @@ button{font-family:inherit;cursor:pointer}
 .next-actions button{height:46px;border-radius:12px;font-weight:700;font-size:14px}
 .next-alternatives{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .next-alternatives button{height:46px;border-radius:12px;font-weight:700;font-size:14px;text-align:left}
+.avatar-panel{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.avatar-hero{display:flex;align-items:center;gap:16px}
+.avatar-hero svg{flex:0 0 96px}
+.avatar-stage{font-size:18px;font-weight:800;color:#111827}
+.avatar-stage small{display:block;font-size:12px;font-weight:500;color:#6B7280;margin-top:2px}
+.avatar-bar{height:10px;border-radius:999px;background:#E5E7EB;overflow:hidden}
+.avatar-bar i{display:block;height:100%;background:linear-gradient(90deg,#2563EB,#60A5FA);border-radius:999px;transition:width .4s ease}
+.avatar-meta{font-size:12px;color:#6B7280}
+.benefits{display:flex;flex-wrap:wrap;gap:8px}
+.benefit{border:1px solid #E5E7EB;border-radius:12px;padding:8px 10px;font-size:12px;background:#F9FAFB;color:#9CA3AF}
+.benefit.on{background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8;font-weight:700}
 .btn-primary{flex:1 1 100px;border:0;background:#fff;color:var(--blue-dark)}
 .btn-ghost{flex:1 1 80px;border:1px solid #93C5FD;background:transparent;color:#fff}
 .btn-ghost.small{flex:0 0 auto;padding:0 16px}
@@ -216,9 +227,11 @@ button{font-family:inherit;cursor:pointer}
   .home-panel{position:relative;min-height:calc(100svh - 350px);overflow:hidden;gap:0;padding-bottom:8px}
   .home-panel .home-card{position:absolute;left:0;right:0;margin:0;max-height:70px;overflow:hidden;transition:top .28s ease,max-height .28s ease,transform .28s ease,box-shadow .28s ease;z-index:4}
   .home-panel .home-card[data-home-card="coach"]{top:0}
-  .home-panel .home-card[data-home-card="today"]{top:78px}
-  .home-panel .home-card[data-home-card="availability"]{top:156px}
+  .home-panel .home-card[data-home-card="avatar"]{top:78px}
+  .home-panel .home-card[data-home-card="today"]{top:156px}
+  .home-panel .home-card[data-home-card="availability"]{top:234px}
   .home-panel[data-home-active="coach"] .home-card[data-home-card="coach"],
+  .home-panel[data-home-active="avatar"] .home-card[data-home-card="avatar"],
   .home-panel[data-home-active="today"] .home-card[data-home-card="today"],
   .home-panel[data-home-active="availability"] .home-card[data-home-card="availability"]{top:0;bottom:8px;max-height:none;overflow-y:auto;z-index:5;transform:translateY(-8px);box-shadow:0 18px 36px rgba(17,24,39,.2)}
   .home-panel .home-card:not([data-home-card="coach"]){padding-top:14px;padding-bottom:14px}
@@ -278,6 +291,13 @@ button{font-family:inherit;cursor:pointer}
         <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
         <button type="button" class="home-card-toggle" data-home-card-toggle="coach" aria-expanded="true">코칭 열기</button>
       </aside>
+      <section class="card home-card" data-home-card="avatar">
+        <div class="card-head">
+          <div><h2>나의 아바타</h2><p class="sub" data-logfit="avatar-sub">운동을 기록하면 성장해요</p></div>
+          <button type="button" class="home-card-toggle" data-home-card-toggle="avatar" aria-expanded="false">열기</button>
+        </div>
+        <div class="avatar-panel" data-logfit="avatar-panel"><div class="empty">기록을 불러오는 중이에요.</div></div>
+      </section>
       <section class="card home-card" data-home-card="today">
         <div class="card-head">
           <div><h2>오늘 기록</h2><p class="sub">확인하고 저장된 기록</p></div>
@@ -993,6 +1013,7 @@ button{font-family:inherit;cursor:pointer}
       var saved = existing.concat(confirmed);
       localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(saved));
       if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
+      if (typeof window !== 'undefined' && typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
       return saved;
     }
 
@@ -1509,6 +1530,64 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
 }
 </script>
 
+<script src="scripts/logfit-avatar.js"></script>
+<script>
+// 나의 아바타: 운동 기록으로 레벨·베네핏을 계산해 홈 카드에 그린다.
+(function () {
+  'use strict';
+  function esc(value) { return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+
+  // 레벨이 오를수록 어깨가 넓어지고 팔이 굵어지며 자세가 당당해진다.
+  function avatarSvg(level) {
+    var color = [null, '#CBD5E1', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB'][level] || '#CBD5E1';
+    var shoulder = [null, 10, 12, 14, 18, 22][level] || 10;
+    var arm = [null, 3, 4, 5, 7, 9][level] || 3;
+    var left = 48 - shoulder, right = 48 + shoulder;
+    var arms = level >= 4
+      ? '<polyline points="' + left + ',44 ' + (left - 11) + ',50 ' + (left - 9) + ',36" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/><polyline points="' + right + ',44 ' + (right + 11) + ',50 ' + (right + 9) + ',36" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/>'
+      : level === 3
+        ? '<polyline points="' + left + ',44 ' + (left - 8) + ',56 ' + (left - 4) + ',48" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/><line x1="' + right + '" y1="44" x2="' + (right + 5) + '" y2="64" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/>'
+        : '<line x1="' + left + '" y1="44" x2="' + (left - 4) + '" y2="64" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/><line x1="' + right + '" y1="44" x2="' + (right + 4) + '" y2="64" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/>';
+    var extra = '';
+    if (level === 1) extra = '<path d="M48 12 Q44 4 38 6 Q42 12 48 12 Z" fill="#34D399"/>';
+    if (level === 3) extra = '<rect x="38" y="19" width="20" height="4" rx="2" fill="#F59E0B"/>';
+    if (level === 4) extra = '<rect x="' + (left - 15) + '" y="32" width="12" height="5" rx="2.5" fill="#374151"/>';
+    if (level === 5) extra = '<polygon points="40,12 44,5 48,11 52,5 56,12" fill="#F59E0B"/><text x="16" y="26" font-size="10">✨</text><text x="70" y="22" font-size="10">✨</text>';
+    var slouch = level === 1 ? ' transform="rotate(4 48 48)"' : '';
+    return '<svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="레벨 ' + level + ' 아바타"><g' + slouch + '>'
+      + '<circle cx="48" cy="26" r="12" fill="' + color + '"/>'
+      + '<circle cx="44" cy="24" r="1.6" fill="#fff"/><circle cx="52" cy="24" r="1.6" fill="#fff"/>'
+      + '<path d="M44 30 Q48 ' + (30 + Math.min(level + 1, 5)) + ' 52 30" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>'
+      + '<path d="M' + left + ' 40 L' + right + ' 40 L' + (48 + shoulder * 0.7) + ' 70 L' + (48 - shoulder * 0.7) + ' 70 Z" fill="' + color + '" rx="6"/>'
+      + '<line x1="42" y1="70" x2="40" y2="88" stroke="' + color + '" stroke-width="' + (arm + 1) + '" stroke-linecap="round"/>'
+      + '<line x1="54" y1="70" x2="56" y2="88" stroke="' + color + '" stroke-width="' + (arm + 1) + '" stroke-linecap="round"/>'
+      + arms + extra + '</g></svg>';
+  }
+
+  function render() {
+    var host = document.querySelector('[data-logfit="avatar-panel"]');
+    if (!host || !window.LogFitAvatar) return;
+    var records = [];
+    try { records = JSON.parse(localStorage.getItem('logfit.records.v1') || '[]'); } catch (error) {}
+    var today = typeof getKstDate === 'function' ? getKstDate() : new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    var state = window.LogFitAvatar.computeAvatarState(records, today);
+    var sub = document.querySelector('[data-logfit="avatar-sub"]');
+    if (sub) sub.textContent = 'Lv.' + state.level + ' ' + state.stageName + ' · 이번 주 ' + state.thisWeek.days + '/' + state.thisWeek.goal + '일';
+    host.innerHTML = '<div class="avatar-hero">' + avatarSvg(state.level)
+      + '<div><div class="avatar-stage">Lv.' + state.level + ' ' + esc(state.stageName) + '<small>' + esc(state.stageTitle) + '</small></div>'
+      + '<div class="avatar-meta">달성한 주 ' + state.achievedWeeks + ' · 연속 ' + state.streakWeeks + '주 · 누적 ' + state.totalMinutes + '분</div></div></div>'
+      + '<div class="avatar-bar"><i style="width:' + Math.round(state.progress * 100) + '%"></i></div>'
+      + '<div class="avatar-meta">' + (state.next ? '다음 레벨 「' + esc(state.next.name) + '」까지 주간 목표 ' + state.next.weeksNeeded + '번 더!' : '최고 레벨! 이제 유지가 목표예요.') + '</div>'
+      + '<div class="avatar-meta">이번 주 ' + state.thisWeek.days + '/' + state.thisWeek.goal + '일 · ' + state.thisWeek.minutes + '분' + (state.thisWeek.achieved ? ' · ✅ 달성' : '') + '</div>'
+      + '<div class="benefits">' + state.benefits.map(function (benefit) { return '<span class="benefit' + (benefit.unlocked ? ' on' : '') + '" title="' + esc(benefit.desc) + '">' + (benefit.unlocked ? '🏆 ' : '🔒 ') + esc(benefit.label) + '</span>'; }).join('') + '</div>';
+  }
+
+  window.logfitAvatarRefresh = render;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
+  else render();
+})();
+</script>
+
 <script>
 // 서버 동기화: Cloudflare Worker(logfit-sync)와 기록·일정을 주고받는다.
 (function () {
@@ -1565,6 +1644,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     }).then(function (state) {
       applyMerged(state);
       setStatus('동기화 완료 · ' + new Date().toLocaleTimeString('ko-KR') + ' · 기록 ' + (state.records || []).length + '건 · 일정 ' + (state.schedules || []).length + '건');
+      if (typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
       return Array.isArray(state.records) ? state.records : [];
     }).catch(function (error) {
       setStatus('동기화 실패: ' + error.message + ' (서버 주소·토큰을 확인하세요)');
