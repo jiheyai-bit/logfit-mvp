@@ -1193,6 +1193,21 @@ button{font-family:inherit;cursor:pointer}
 </script>
 
 <script>
+// 휴대폰 등 콘솔을 볼 수 없는 환경에서 오류를 상태 줄에 표시하는 진단 장치
+(function () {
+  function report(error, source, line) {
+    try {
+      var message = error && error.message ? error.message : String(error || '알 수 없는 오류');
+      var node = document.querySelector('[data-logfit="status"]');
+      if (node) node.textContent = '⚠️ 오류: ' + message + (line ? ' @' + line : '');
+    } catch (ignored) {}
+  }
+  window.logfitReportError = report;
+  window.addEventListener('error', function (event) { report(event.error || event.message, event.filename, event.lineno); });
+  window.addEventListener('unhandledrejection', function (event) { report(event.reason); });
+})();
+</script>
+<script>
 (function () {
   'use strict';
   var bridge = 'http://127.0.0.1:8787';
@@ -1597,7 +1612,14 @@ button{font-family:inherit;cursor:pointer}
       recognition.start();
     };
   }
-  function bindAsk() { var input=document.getElementById('ask'); var form=document.querySelector('.ask'); if(form)form.addEventListener('submit',function(e){e.preventDefault();}); bindPhotoInput(); bindVoiceInput(); bindWeekNavigation(); bindHomeCards(); bindTabs(); renderCalendarWindows(); }
+  // 탭 전환을 가장 먼저 묶고, 각 바인딩은 서로 오류가 번지지 않게 격리한다.
+  function bindAsk() {
+    [bindTabs, bindHomeCards, bindWeekNavigation, bindPhotoInput, bindVoiceInput, renderCalendarWindows].forEach(function (fn) {
+      try { fn(); } catch (error) { if (window.logfitReportError) window.logfitReportError(error); }
+    });
+    var form = document.querySelector('.ask');
+    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); });
+  }
   var suggestionRequestInFlight = false;
   function ensureTodaySuggestion(state) {
     if (suggestionRequestInFlight) return;
