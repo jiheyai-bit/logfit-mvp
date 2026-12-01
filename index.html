@@ -1622,14 +1622,22 @@ button{font-family:inherit;cursor:pointer}
     try { schedules = JSON.parse(localStorage.getItem('logfit.schedules.v1') || '[]'); } catch (e) { schedules = []; }
     if (!Array.isArray(records)) records = [];
     if (!Array.isArray(schedules)) schedules = [];
-    var items = schedules.filter(function (s) { return s && s.status !== 'cancelled'; }).map(function (s) {
-      // 날짜 우선순위: 시작 시각 → plan_date → (예전 저장분 호환) 만든 날짜(KST)
-      var date = s.planned_start_at ? String(s.planned_start_at).slice(0, 10)
-        : s.plan_date ? s.plan_date
-        : s.created_at ? new Date(new Date(s.created_at).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10)
-        : null;
-      return { date: date, time: s.planned_start_at ? String(s.planned_start_at).slice(11, 16) : null, time_label: s.time_label || null, activity: s.activity_name || '운동', status: s.status === 'completed' ? 'completed' : 'planned', raw_text: s.activity_name || '', duration_min: s.expected_duration_min || null };
-    }).filter(function (item) { return item.date; });
+    var items = [];
+    schedules.forEach(function (s) {
+      if (!s || s.status === 'cancelled') return;
+      try {
+        // 날짜 우선순위: 시작 시각 → plan_date → (예전 저장분 호환) 만든 날짜(KST)
+        var date = null;
+        if (s.planned_start_at) date = String(s.planned_start_at).slice(0, 10);
+        else if (s.plan_date) date = s.plan_date;
+        else if (s.created_at) {
+          var created = new Date(s.created_at);
+          if (!Number.isNaN(created.getTime())) date = new Date(created.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+        }
+        if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        items.push({ date: date, time: s.planned_start_at ? String(s.planned_start_at).slice(11, 16) : null, time_label: s.time_label || null, activity: s.activity_name || '운동', status: s.status === 'completed' ? 'completed' : 'planned', raw_text: s.activity_name || '', duration_min: s.expected_duration_min || null });
+      } catch (error) {}
+    });
     return { records: records, schedules: schedules, plans: [{ items: items }], events: [] };
   }
   function renderAll(s, fromBridge) {
@@ -1638,7 +1646,16 @@ button{font-family:inherit;cursor:pointer}
     });
     if (fromBridge) { try { ensureTodaySuggestion(s); } catch (e) {} }
   }
-  function load() { fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderAll(s, true);}).catch(function(){ renderAll(localState(), false); }); }
+  function load() {
+    fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderAll(s, true);}).catch(function(){
+      var s;
+      try { s = localState(); } catch (error) { s = { records: [], schedules: [], plans: [], events: [] }; }
+      renderAll(s, false);
+      // 로컬 모드임을 상태 줄에 표시 (브리지 미연결 환경 진단용)
+      var statusEl = document.querySelector('[data-logfit="status"]');
+      if (statusEl) statusEl.textContent = '로컬 모드 · 기록 ' + (s.records || []).length + '건 · 계획 ' + ((s.plans && s.plans[0] && s.plans[0].items) || []).length + '건';
+    });
+  }
   if (document.getElementById('ask')) {
     bindAsk(); load();
     // Live refresh so Telegram and cron changes appear without reloading the page.
