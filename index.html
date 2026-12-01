@@ -1123,6 +1123,9 @@ button{font-family:inherit;cursor:pointer}
       savePlan: function (plan) {
         var schedule = createScheduleDraft(Object.assign({}, plan), { reminder_minutes_before: 30, timezone: LOGFIT_TIME_ZONE, expected_duration_min: plan.duration_min || null });
         schedule.status = 'scheduled';
+        // 시작 시각이 없는 계획("저녁"만 말한 경우)도 주간 탭에 그릴 수 있게 날짜·시간대 라벨을 보존한다.
+        schedule.plan_date = plan.plan_date || (plan.planned_start_at ? String(plan.planned_start_at).slice(0, 10) : null);
+        schedule.time_label = plan.time_label || null;
         saveLogFitSchedule(schedule);
         return schedule;
       },
@@ -1620,8 +1623,12 @@ button{font-family:inherit;cursor:pointer}
     if (!Array.isArray(records)) records = [];
     if (!Array.isArray(schedules)) schedules = [];
     var items = schedules.filter(function (s) { return s && s.status !== 'cancelled'; }).map(function (s) {
-      var date = s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : (s.plan_date || null);
-      return { date: date, time: s.planned_start_at ? String(s.planned_start_at).slice(11, 16) : null, activity: s.activity_name || '운동', status: s.status === 'completed' ? 'completed' : 'planned', raw_text: s.activity_name || '', duration_min: s.expected_duration_min || null };
+      // 날짜 우선순위: 시작 시각 → plan_date → (예전 저장분 호환) 만든 날짜(KST)
+      var date = s.planned_start_at ? String(s.planned_start_at).slice(0, 10)
+        : s.plan_date ? s.plan_date
+        : s.created_at ? new Date(new Date(s.created_at).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10)
+        : null;
+      return { date: date, time: s.planned_start_at ? String(s.planned_start_at).slice(11, 16) : null, time_label: s.time_label || null, activity: s.activity_name || '운동', status: s.status === 'completed' ? 'completed' : 'planned', raw_text: s.activity_name || '', duration_min: s.expected_duration_min || null };
     }).filter(function (item) { return item.date; });
     return { records: records, schedules: schedules, plans: [{ items: items }], events: [] };
   }
