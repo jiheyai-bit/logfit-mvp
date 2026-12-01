@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b8</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b9</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1209,6 +1209,26 @@ button{font-family:inherit;cursor:pointer}
 
 </script>
 
+<script>
+// iOS PWA는 앱을 다시 열어도 예전 페이지를 재사용하므로, 배포 버전이 바뀌면 스스로 새로고침한다.
+(function () {
+  if (typeof fetch !== 'function') return;
+  var current = null;
+  function check() {
+    fetch('/version.txt', { cache: 'no-store' }).then(function (response) {
+      return response.ok ? response.text() : null;
+    }).then(function (value) {
+      if (!value) return;
+      value = value.trim();
+      if (current === null) { current = value; return; }
+      if (value !== current) location.reload();
+    }).catch(function () {});
+  }
+  check();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  setInterval(check, 60000);
+})();
+</script>
 <script>
 // 휴대폰 등 콘솔을 볼 수 없는 환경에서 오류를 상태 줄에 표시하는 진단 장치
 (function () {
