@@ -1,4 +1,5 @@
 import { handleAgentParse, handleAgentCoach } from './agent.js';
+import { generateWeeklyReport, loadLatestReport, kstToday } from './report.js';
 
 const STATE_KEY = 'state.v1';
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
@@ -62,13 +63,27 @@ export default {
     }
 
     const isAgentRoute = url.pathname === '/api/agent/parse' || url.pathname === '/api/agent/coach';
-    if (url.pathname !== '/api/records' && !isAgentRoute) {
+    const isReportRoute = url.pathname === '/api/report/latest' || url.pathname === '/api/report/run';
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
     const token = request.headers.get('x-logfit-token');
     if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
       return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    if (isReportRoute) {
+      if (request.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      if (url.pathname === '/api/report/latest') {
+        return jsonResponse({ report: await loadLatestReport(env) });
+      }
+      if (!env.ANTHROPIC_API_KEY) return jsonResponse({ error: 'agent_not_configured' }, 503);
+      try {
+        return jsonResponse({ report: await generateWeeklyReport(env, kstToday()) });
+      } catch (error) {
+        return jsonResponse({ error: 'report_error', message: String(error && error.message || error).slice(0, 300) }, 502);
+      }
     }
 
     if (isAgentRoute) {
@@ -101,6 +116,7 @@ export default {
       }
       state.records = mergeById(state.records, body.records, 'id');
       state.schedules = mergeById(state.schedules, body.schedules, 'schedule_id');
+      if (typeof body.profile === 'string' && body.profile.trim()) state.profile = body.profile.slice(0, 500);
       state.updated_at = new Date().toISOString();
       await env.LOGFIT_KV.put(STATE_KEY, JSON.stringify(state));
       return jsonResponse(state);
@@ -111,5 +127,11 @@ export default {
     }
 
     return jsonResponse({ error: 'method_not_allowed' }, 405);
+  },
+
+  // 매주 일요일 20:30 KST (11:30 UTC) 주간 리포트 생성 + (설정 시) 텔레그램 발송
+  async scheduled(event, env, ctx) {
+    if (!env.ANTHROPIC_API_KEY) return;
+    ctx.waitUntil(generateWeeklyReport(env, kstToday()).catch(() => {}));
   },
 };

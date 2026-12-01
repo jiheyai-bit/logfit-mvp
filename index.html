@@ -375,6 +375,13 @@ button{font-family:inherit;cursor:pointer}
         <div class="tiles" data-logfit="suggestion-stats"></div>
         <div class="reply-list" data-logfit="suggestion-list"></div>
       </section>
+      <section class="card">
+        <div class="card-head">
+          <div><h2>주간 리포트</h2><p class="sub" id="logfit-report-sub">AI 코치의 한 주 회고 · 매주 일요일 저녁 자동 생성</p></div>
+          <button type="button" class="csv-btn" id="logfit-report-run-btn">새로 생성</button>
+        </div>
+        <div id="logfit-report-body"><div class="empty">아직 생성된 리포트가 없어요. 일요일 저녁에 자동으로 만들어져요.</div></div>
+      </section>
     </section>
 
     <section class="panel" data-tab-panel="settings" hidden>
@@ -1750,7 +1757,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var schedules = [];
     try { records = JSON.parse(localStorage.getItem('logfit.records.v1') || '[]'); } catch (error) {}
     try { schedules = JSON.parse(localStorage.getItem('logfit.schedules.v1') || '[]'); } catch (error) {}
-    return { records: Array.isArray(records) ? records : [], schedules: Array.isArray(schedules) ? schedules : [] };
+    var profile = '';
+    try { profile = typeof window.logfitProfile === 'function' ? window.logfitProfile() : ''; } catch (error) {}
+    return { records: Array.isArray(records) ? records : [], schedules: Array.isArray(schedules) ? schedules : [], profile: profile };
   }
   function applyMerged(state) {
     try {
@@ -1901,6 +1910,45 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     send.addEventListener('click', submit);
     input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
   }
+
+  // 주간 리포트 카드: 저장된 리포트를 불러오고, 버튼으로 즉시 재생성한다.
+  function initReport() {
+    var body = document.getElementById('logfit-report-body');
+    var runButton = document.getElementById('logfit-report-run-btn');
+    var sub = document.getElementById('logfit-report-sub');
+    if (!body || !runButton) return;
+
+    function show(report) {
+      if (!report) return;
+      var meta = report.stats ? '이번 주 ' + report.stats.days + '/' + report.stats.goal + '일 · ' + report.stats.minutes + '분 · Lv.' + report.stats.level + ' ' + report.stats.stage : '';
+      if (sub) sub.textContent = (report.week_start || '') + ' 주 · ' + new Date(report.generated_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' 생성';
+      var node = document.createElement('div');
+      node.className = 'ai-bubble coach';
+      node.style.maxWidth = '100%';
+      node.textContent = report.text;
+      body.innerHTML = meta ? '<p class="muted" style="margin:0 0 8px">' + meta.replace(/</g, '&lt;') + '</p>' : '';
+      body.appendChild(node);
+    }
+
+    function loadLatest() {
+      if (typeof window.logfitAgentFetch !== 'function') return;
+      window.logfitAgentFetch('/api/report/latest', {}).then(function (result) { show(result && result.report); }).catch(function () {});
+    }
+
+    runButton.addEventListener('click', function () {
+      if (typeof window.logfitAgentFetch !== 'function') return;
+      runButton.disabled = true;
+      runButton.textContent = '생성 중…';
+      window.logfitAgentFetch('/api/report/run', {})
+        .then(function (result) { show(result && result.report); })
+        .catch(function (error) { body.innerHTML = '<div class="empty">리포트를 만들지 못했어요: ' + String((error && error.message) || error).replace(/</g, '&lt;') + '</div>'; })
+        .then(function () { runButton.disabled = false; runButton.textContent = '새로 생성'; });
+    });
+
+    loadLatest();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initReport);
+  else initReport();
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

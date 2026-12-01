@@ -8,6 +8,10 @@ routes = [
   { pattern = "logfit.jiheylab.com", custom_domain = true }
 ]
 
+# 주간 리포트: 매주 일요일 20:30 KST (= 11:30 UTC)
+[triggers]
+crons = ["30 11 * * SUN"]
+
 # build.sh가 저장소 루트의 PWA 파일을 public/으로 복사한다. 배포 전 실행 필요.
 [assets]
 directory = "./public"
