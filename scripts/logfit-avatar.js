@@ -17,6 +17,11 @@
     return Boolean(record && record.type === 'exercise' && record.completion === 'completed' && /^\d{4}-\d{2}-\d{2}$/.test(String(record.record_date || '')));
   }
 
+  function isStrengthExercise(record) {
+    var name = String((record && (record.exercise_type || record.activity_name || record.item || record.raw_text)) || '');
+    return /근력|웨이트|헬스|스쿼트|푸시업|팔굽혀|플랭크|데드리프트|벤치|런지|덤벨|바벨|strength|weight/i.test(name);
+  }
+
   // 월요일 시작 주의 첫 날짜(YYYY-MM-DD). 날짜 문자열은 KST 기준으로 이미 확정돼 있다.
   function weekStartOf(dateString) {
     var date = new Date(dateString + 'T00:00:00Z');
@@ -75,10 +80,15 @@
     var thisWeekBucket = weeks[currentWeekStart] || { days: {}, minutes: 0 };
     var thisWeekDays = Object.keys(thisWeekBucket.days).length;
 
+    // 근육 단계: 근력 운동 누적 횟수로 복근·우람함이 성장한다.
+    var strengthSessions = list.filter(isStrengthExercise).length;
+    var muscleLevel = strengthSessions >= 15 ? 3 : strengthSessions >= 8 ? 2 : strengthSessions >= 3 ? 1 : 0;
+
     var benefits = [
       { id: 'first-record', label: '시작이 반', desc: '첫 운동을 기록했어요', unlocked: list.length > 0 },
       { id: 'first-week', label: '주간 달성', desc: '한 주 목표(' + WEEK_GOAL_DAYS + '일)를 채웠어요 · 좋아하는 간식으로 보상하세요!', unlocked: achievedWeeks >= 1 },
       { id: 'streak-3', label: '꾸준함의 증명', desc: '3주 연속 달성 · 새 운동용품을 선물할 자격 충분!', unlocked: maxStreakWeeks >= 3 },
+      { id: 'abs-born', label: '복근 탄생', desc: '근력 운동 3회 달성 · 복근이 보이기 시작!', unlocked: muscleLevel >= 1 },
       { id: 'minutes-500', label: '500분 클럽', desc: '누적 운동 500분 돌파', unlocked: totalMinutes >= 500 },
       { id: 'minutes-1000', label: '1000분 클럽', desc: '누적 운동 1000분 돌파 · 하루 호캉스 어때요?', unlocked: totalMinutes >= 1000 },
       { id: 'level-max', label: '몸짱 등극', desc: '최고 레벨 달성 · 바디프로필 찍을 때!', unlocked: achievedWeeks >= STAGES[STAGES.length - 1].minWeeks }
@@ -92,6 +102,8 @@
       streakWeeks: streakWeeks,
       maxStreakWeeks: maxStreakWeeks,
       totalMinutes: totalMinutes,
+      strengthSessions: strengthSessions,
+      muscleLevel: muscleLevel,
       thisWeek: { days: thisWeekDays, goal: WEEK_GOAL_DAYS, minutes: thisWeekBucket.minutes, achieved: thisWeekDays >= WEEK_GOAL_DAYS },
       next: next ? { level: next.level, name: next.name, weeksNeeded: next.minWeeks - achievedWeeks } : null,
       progress: progress,

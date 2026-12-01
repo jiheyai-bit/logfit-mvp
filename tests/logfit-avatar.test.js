@@ -90,5 +90,39 @@ STAGES.forEach((stage) => {
   assert.strictEqual(state.level, stage.level, `minWeeks=${stage.minWeeks} → level ${stage.level}`);
 });
 
+// 근육 단계: 근력 운동 누적 횟수 0/3/8/15회 경계
+function strength(date) {
+  return { type: 'exercise', record_date: date, completion: 'completed', exercise_type: '상체 근력운동', duration_min: 40 };
+}
+const noMuscle = computeAvatarState([exercise('2026-12-01')], '2026-12-01');
+assert.strictEqual(noMuscle.muscleLevel, 0);
+assert.strictEqual(noMuscle.benefits.find((b) => b.id === 'abs-born').unlocked, false);
+
+const twoPack = computeAvatarState([strength('2026-12-01'), strength('2026-12-01'), strength('2026-12-01')], '2026-12-01');
+assert.strictEqual(twoPack.strengthSessions, 3);
+assert.strictEqual(twoPack.muscleLevel, 1);
+assert.strictEqual(twoPack.benefits.find((b) => b.id === 'abs-born').unlocked, true);
+
+const sixPackRecords = [];
+for (let i = 0; i < 15; i += 1) sixPackRecords.push(strength(addDays('2026-11-01', i)));
+const sixPack = computeAvatarState(sixPackRecords, '2026-12-01');
+assert.strictEqual(sixPack.muscleLevel, 3);
+
+// 요가·러닝만으로는 근육 단계가 오르지 않는다
+const cardioOnly = computeAvatarState(
+  [exercise('2026-12-01'), { type: 'exercise', record_date: '2026-12-01', completion: 'completed', exercise_type: '요가', duration_min: 60 }],
+  '2026-12-01'
+);
+assert.strictEqual(cardioOnly.muscleLevel, 0);
+
+// 웨이트·스쿼트 등 다양한 표현도 근력으로 인식
+const variants = computeAvatarState([
+  { type: 'exercise', record_date: '2026-12-01', completion: 'completed', exercise_type: '웨이트', duration_min: 30 },
+  { type: 'exercise', record_date: '2026-12-01', completion: 'completed', exercise_type: '스쿼트 100개', duration_min: 20 },
+  { type: 'exercise', record_date: '2026-12-01', completion: 'completed', exercise_type: '플랭크', duration_min: 10 }
+], '2026-12-01');
+assert.strictEqual(variants.strengthSessions, 3);
+assert.strictEqual(variants.muscleLevel, 1);
+
 assert.strictEqual(WEEK_GOAL_DAYS, 3);
 console.log('PASS avatar levels, streaks, benefits, and boundaries');

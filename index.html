@@ -1537,31 +1537,52 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   'use strict';
   function esc(value) { return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
 
-  // 레벨이 오를수록 어깨가 넓어지고 팔이 굵어지며 자세가 당당해진다.
-  function avatarSvg(level) {
+  // 레벨이 오를수록 어깨가 넓어지고, 근력 운동(muscleLevel)이 쌓이면 복근이 생기고 우람해진다.
+  function avatarSvg(level, muscleLevel) {
+    var muscle = Number(muscleLevel) > 0 ? Math.min(3, Number(muscleLevel)) : 0;
     var color = [null, '#CBD5E1', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB'][level] || '#CBD5E1';
-    var shoulder = [null, 10, 12, 14, 18, 22][level] || 10;
-    var arm = [null, 3, 4, 5, 7, 9][level] || 3;
+    var shoulder = ([null, 11, 13, 15, 19, 22][level] || 11) + muscle * 1.5;
+    var arm = ([null, 5, 5, 6, 8, 10][level] || 5) + muscle;
     var left = 48 - shoulder, right = 48 + shoulder;
+    var chubby = level <= 2;
+    // 몸통: 1~2레벨은 통통한 타원 뱃살, 3레벨부터 허리가 잡힌 역사다리꼴
+    var bellyRx = (level === 1 ? 20 : 17) + muscle;
+    var body = chubby
+      ? '<ellipse cx="48" cy="59" rx="' + bellyRx + '" ry="17" fill="' + color + '"/>'
+      : '<path d="M' + left + ' 42 L' + right + ' 42 L' + (48 + shoulder * 0.62) + ' 70 L' + (48 - shoulder * 0.62) + ' 70 Z" fill="' + color + '" stroke="' + color + '" stroke-width="5" stroke-linejoin="round"/>';
+    // 복근: 근력 1단계=2팩, 2단계=4팩, 3단계=6팩
+    var abs = '';
+    if (muscle > 0) {
+      var absTop = chubby ? 53 : 50, absBottom = chubby ? 68 : 68, absHalf = chubby ? 6.5 : 7;
+      abs = '<line x1="48" y1="' + absTop + '" x2="48" y2="' + absBottom + '" stroke="#fff" stroke-opacity=".65" stroke-width="1.6" stroke-linecap="round"/>';
+      for (var row = 0; row < muscle; row += 1) {
+        var y = absTop + 3 + row * ((absBottom - absTop - 5) / Math.max(1, muscle));
+        abs += '<line x1="' + (48 - absHalf) + '" y1="' + y + '" x2="' + (48 + absHalf) + '" y2="' + y + '" stroke="#fff" stroke-opacity=".65" stroke-width="1.6" stroke-linecap="round"/>';
+      }
+    }
+    // 팔: 1~2레벨 짧고 둥근 팔, 3레벨 한쪽 살짝 플렉스, 4~5레벨 양팔 알통 플렉스
+    var armY = chubby ? 52 : 45;
     var arms = level >= 4
-      ? '<polyline points="' + left + ',44 ' + (left - 11) + ',50 ' + (left - 9) + ',36" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/><polyline points="' + right + ',44 ' + (right + 11) + ',50 ' + (right + 9) + ',36" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/>'
+      ? '<polyline points="' + left + ',' + armY + ' ' + (left - 11) + ',' + (armY + 6) + ' ' + (left - 9) + ',' + (armY - 9) + '" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/><polyline points="' + right + ',' + armY + ' ' + (right + 11) + ',' + (armY + 6) + ' ' + (right + 9) + ',' + (armY - 9) + '" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/>'
       : level === 3
-        ? '<polyline points="' + left + ',44 ' + (left - 8) + ',56 ' + (left - 4) + ',48" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/><line x1="' + right + '" y1="44" x2="' + (right + 5) + '" y2="64" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/>'
-        : '<line x1="' + left + '" y1="44" x2="' + (left - 4) + '" y2="64" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/><line x1="' + right + '" y1="44" x2="' + (right + 4) + '" y2="64" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/>';
+        ? '<polyline points="' + left + ',' + armY + ' ' + (left - 8) + ',' + (armY + 11) + ' ' + (left - 4) + ',' + (armY + 3) + '" fill="none" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round" stroke-linejoin="round"/><line x1="' + right + '" y1="' + armY + '" x2="' + (right + 5) + '" y2="' + (armY + 18) + '" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/>'
+        : '<line x1="' + (left + 2) + '" y1="' + armY + '" x2="' + (left - 4) + '" y2="' + (armY + 10) + '" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/><line x1="' + (right - 2) + '" y1="' + armY + '" x2="' + (right + 4) + '" y2="' + (armY + 10) + '" stroke="' + color + '" stroke-width="' + arm + '" stroke-linecap="round"/>';
     var extra = '';
-    if (level === 1) extra = '<path d="M48 12 Q44 4 38 6 Q42 12 48 12 Z" fill="#34D399"/>';
-    if (level === 3) extra = '<rect x="38" y="19" width="20" height="4" rx="2" fill="#F59E0B"/>';
-    if (level === 4) extra = '<rect x="' + (left - 15) + '" y="32" width="12" height="5" rx="2.5" fill="#374151"/>';
-    if (level === 5) extra = '<polygon points="40,12 44,5 48,11 52,5 56,12" fill="#F59E0B"/><text x="16" y="26" font-size="10">✨</text><text x="70" y="22" font-size="10">✨</text>';
-    var slouch = level === 1 ? ' transform="rotate(4 48 48)"' : '';
-    return '<svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="레벨 ' + level + ' 아바타"><g' + slouch + '>'
-      + '<circle cx="48" cy="26" r="12" fill="' + color + '"/>'
-      + '<circle cx="44" cy="24" r="1.6" fill="#fff"/><circle cx="52" cy="24" r="1.6" fill="#fff"/>'
-      + '<path d="M44 30 Q48 ' + (30 + Math.min(level + 1, 5)) + ' 52 30" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>'
-      + '<path d="M' + left + ' 40 L' + right + ' 40 L' + (48 + shoulder * 0.7) + ' 70 L' + (48 - shoulder * 0.7) + ' 70 Z" fill="' + color + '" rx="6"/>'
-      + '<line x1="42" y1="70" x2="40" y2="88" stroke="' + color + '" stroke-width="' + (arm + 1) + '" stroke-linecap="round"/>'
-      + '<line x1="54" y1="70" x2="56" y2="88" stroke="' + color + '" stroke-width="' + (arm + 1) + '" stroke-linecap="round"/>'
-      + arms + extra + '</g></svg>';
+    if (level === 1) extra = '<path d="M48 13 Q43 4 36 6 Q41 13 48 13 Z" fill="#34D399"/><path d="M48 13 Q52 6 58 8 Q54 13 48 13 Z" fill="#6EE7B7"/>';
+    if (level === 3) extra = '<rect x="37" y="20" width="22" height="4.5" rx="2.25" fill="#F59E0B"/>';
+    if (level === 4) extra = '<rect x="' + (left - 16) + '" y="' + (armY - 12) + '" width="13" height="5.5" rx="2.75" fill="#374151"/>';
+    if (level === 5) extra = '<polygon points="40,13 44,5 48,11 52,5 56,13" fill="#F59E0B"/><text x="14" y="28" font-size="11">✨</text><text x="72" y="22" font-size="11">✨</text>';
+    var headY = chubby ? 29 : 27, headR = chubby ? 14 : 12;
+    var smileY = headY + 4;
+    return '<svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="레벨 ' + level + ' 아바타">'
+      + body + abs + arms
+      + '<line x1="43" y1="' + (chubby ? 74 : 70) + '" x2="41" y2="88" stroke="' + color + '" stroke-width="' + (arm + 1) + '" stroke-linecap="round"/>'
+      + '<line x1="53" y1="' + (chubby ? 74 : 70) + '" x2="55" y2="88" stroke="' + color + '" stroke-width="' + (arm + 1) + '" stroke-linecap="round"/>'
+      + '<circle cx="48" cy="' + headY + '" r="' + headR + '" fill="' + color + '"/>'
+      + '<circle cx="43.5" cy="' + (headY - 2) + '" r="1.8" fill="#1F2937"/><circle cx="52.5" cy="' + (headY - 2) + '" r="1.8" fill="#1F2937"/>'
+      + '<circle cx="40.5" cy="' + (headY + 2.5) + '" r="2.4" fill="#FDA4AF" fill-opacity=".8"/><circle cx="55.5" cy="' + (headY + 2.5) + '" r="2.4" fill="#FDA4AF" fill-opacity=".8"/>'
+      + '<path d="M44.5 ' + smileY + ' Q48 ' + (smileY + (chubby ? 3.5 : Math.min(level + 1, 5))) + ' 51.5 ' + smileY + '" fill="none" stroke="#1F2937" stroke-width="1.6" stroke-linecap="round"/>'
+      + extra + '</svg>';
   }
 
   function render() {
@@ -1573,9 +1594,10 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var state = window.LogFitAvatar.computeAvatarState(records, today);
     var sub = document.querySelector('[data-logfit="avatar-sub"]');
     if (sub) sub.textContent = 'Lv.' + state.level + ' ' + state.stageName + ' · 이번 주 ' + state.thisWeek.days + '/' + state.thisWeek.goal + '일';
-    host.innerHTML = '<div class="avatar-hero">' + avatarSvg(state.level)
-      + '<div><div class="avatar-stage">Lv.' + state.level + ' ' + esc(state.stageName) + '<small>' + esc(state.stageTitle) + '</small></div>'
-      + '<div class="avatar-meta">달성한 주 ' + state.achievedWeeks + ' · 연속 ' + state.streakWeeks + '주 · 누적 ' + state.totalMinutes + '분</div></div></div>'
+    var muscleLabel = ['', ' · 복근 2팩!', ' · 복근 4팩!!', ' · 복근 6팩 💥'][state.muscleLevel] || '';
+    host.innerHTML = '<div class="avatar-hero">' + avatarSvg(state.level, state.muscleLevel)
+      + '<div><div class="avatar-stage">Lv.' + state.level + ' ' + esc(state.stageName) + '<small>' + esc(state.stageTitle) + muscleLabel + '</small></div>'
+      + '<div class="avatar-meta">달성한 주 ' + state.achievedWeeks + ' · 연속 ' + state.streakWeeks + '주 · 누적 ' + state.totalMinutes + '분 · 근력 ' + state.strengthSessions + '회</div></div></div>'
       + '<div class="avatar-bar"><i style="width:' + Math.round(state.progress * 100) + '%"></i></div>'
       + '<div class="avatar-meta">' + (state.next ? '다음 레벨 「' + esc(state.next.name) + '」까지 주간 목표 ' + state.next.weeksNeeded + '번 더!' : '최고 레벨! 이제 유지가 목표예요.') + '</div>'
       + '<div class="avatar-meta">이번 주 ' + state.thisWeek.days + '/' + state.thisWeek.goal + '일 · ' + state.thisWeek.minutes + '분' + (state.thisWeek.achieved ? ' · ✅ 달성' : '') + '</div>'
