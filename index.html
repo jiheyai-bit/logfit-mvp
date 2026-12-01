@@ -218,20 +218,32 @@ button{font-family:inherit;cursor:pointer}
 .log-grid .v{min-width:0;overflow-wrap:anywhere}
 .log-title{overflow-wrap:anywhere}
 [data-logfit="decision-log"]{overflow-x:hidden}
+/* AI 코치 채팅 */
+.ai-coach{display:flex;flex-direction:column;gap:10px}
+.ai-coach-log{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:4px 2px}
+.ai-bubble{max-width:85%;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-bubble.user{align-self:flex-end;background:#2563EB;color:#fff;border-bottom-right-radius:4px}
+.ai-bubble.coach{align-self:flex-start;background:#F1F5F9;color:#0F172A;border-bottom-left-radius:4px}
+.ai-bubble.pending{opacity:.6;font-style:italic}
+.ai-coach-input{display:flex;gap:8px}
+.ai-coach-input input{flex:1;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;font:inherit}
+.ai-coach-input button{white-space:nowrap}
 
 @media (max-width:480px){
   .header h1{white-space:normal}
   .log-grid,.mem{grid-template-columns:1fr}
   .week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
   .day .plan,.day .act{font-size:10px}
-  .home-panel{position:relative;min-height:calc(100svh - 350px);overflow:hidden;gap:0;padding-bottom:8px}
+  .home-panel{position:relative;min-height:calc(100svh - 300px);overflow:hidden;gap:0;padding-bottom:8px}
   .home-panel .home-card{position:absolute;left:0;right:0;margin:0;max-height:70px;overflow:hidden;transition:top .28s ease,max-height .28s ease,transform .28s ease,box-shadow .28s ease;z-index:4}
   .home-panel .home-card[data-home-card="coach"]{top:0}
   .home-panel .home-card[data-home-card="avatar"]{top:78px}
-  .home-panel .home-card[data-home-card="today"]{top:156px}
-  .home-panel .home-card[data-home-card="availability"]{top:234px}
+  .home-panel .home-card[data-home-card="aicoach"]{top:156px}
+  .home-panel .home-card[data-home-card="today"]{top:234px}
+  .home-panel .home-card[data-home-card="availability"]{top:312px}
   .home-panel[data-home-active="coach"] .home-card[data-home-card="coach"],
   .home-panel[data-home-active="avatar"] .home-card[data-home-card="avatar"],
+  .home-panel[data-home-active="aicoach"] .home-card[data-home-card="aicoach"],
   .home-panel[data-home-active="today"] .home-card[data-home-card="today"],
   .home-panel[data-home-active="availability"] .home-card[data-home-card="availability"]{top:0;bottom:8px;max-height:none;overflow-y:auto;z-index:5;transform:translateY(-8px);box-shadow:0 18px 36px rgba(17,24,39,.2)}
   .home-panel .home-card:not([data-home-card="coach"]){padding-top:14px;padding-bottom:14px}
@@ -297,6 +309,19 @@ button{font-family:inherit;cursor:pointer}
           <button type="button" class="home-card-toggle" data-home-card-toggle="avatar" aria-expanded="false">열기</button>
         </div>
         <div class="avatar-panel" data-logfit="avatar-panel"><div class="empty">기록을 불러오는 중이에요.</div></div>
+      </section>
+      <section class="card home-card" data-home-card="aicoach">
+        <div class="card-head">
+          <div><h2>AI 코치</h2><p class="sub">기록·날씨를 보고 함께 고민해요</p></div>
+          <button type="button" class="home-card-toggle" data-home-card-toggle="aicoach" aria-expanded="false">열기</button>
+        </div>
+        <div class="ai-coach">
+          <div class="ai-coach-log" id="logfit-aicoach-log"><div class="empty">예: "오늘 컨디션이 별로야, 뭐 하면 좋을까?"</div></div>
+          <div class="ai-coach-input">
+            <input id="logfit-aicoach-input" type="text" placeholder="AI 코치에게 물어보기" autocomplete="off">
+            <button type="button" class="csv-btn" id="logfit-aicoach-send">보내기</button>
+          </div>
+        </div>
       </section>
       <section class="card home-card" data-home-card="today">
         <div class="card-head">
@@ -370,6 +395,12 @@ button{font-family:inherit;cursor:pointer}
           <div><h2>데이터</h2><p class="sub">확정 기록 내보내기</p></div>
           <button type="button" class="csv-btn" data-export>CSV 내보내기</button>
         </div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>운동 프로필</h2><p class="sub">AI 코치와 기록 해석에 반영되는 평소 루틴</p></div></div>
+        <label>평소 루틴<input id="logfit-profile-input" type="text" autocomplete="off" placeholder="예: 주 2~3일 요가 40분, 근력운동 1시간"></label>
+        <div class="review-actions"><button type="button" class="secondary" id="logfit-profile-save-btn">프로필 저장</button></div>
+        <p class="muted" id="logfit-profile-status"></p>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>서버 동기화</h2><p class="sub">Cloudflare Worker로 기록·일정 동기화</p></div></div>
@@ -1074,6 +1105,11 @@ button{font-family:inherit;cursor:pointer}
       return { saved: true, records: saveConfirmedLogFitRecords(remaining, now) };
     }
 
+    // AI 파싱 등 다른 스크립트에서 로컬 저장을 쓸 수 있게 공개
+    if (typeof globalThis !== 'undefined') globalThis.LogFitRecords = {
+      saveConfirmed: function (records) { var saved = saveConfirmedLogFitRecords(records); renderLogFitDashboard(saved); return saved; }
+    };
+
     function exportLogFitCsv(records) {
       var fields = ['id', 'type', 'raw_text', 'record_date', 'created_at', 'meal_period', 'item', 'exercise_type', 'duration_min', 'completion', 'status'];
       var csvCell = function (value) { return '"' + String(value === null || value === undefined ? '' : value).replace(/"/g, '""') + '"'; };
@@ -1143,7 +1179,33 @@ button{font-family:inherit;cursor:pointer}
   var getEvents = function (s) { return (s.events || []).filter(function (e) { return e.event_type === 'decision_log'; }); };
   function uniqueEvents(state) { var seen = {}; return getEvents(state).filter(function (event) { var key = event.event_id || [event.event_type, event.occurred_at, JSON.stringify(event.metadata || {})].join('|'); if (seen[key]) return false; seen[key] = true; return true; }); }
   function renderStatus(state) { var events = uniqueEvents(state); var e = events.slice(-1)[0]; var n = e ? time(e.occurred_at) : '--:--'; var el = document.querySelector('[data-logfit="status"]'); if (el) el.textContent = 'LogFit 데이터 연결됨 · 판단 로그 ' + events.length + '건 · 마지막 판단 ' + n; var today = document.querySelector('[data-logfit="today"]'); if (today) today.textContent = dateLabel(new Date()); }
-  function renderAsk(state) { var box = document.querySelector('[data-logfit="ask-result"]'); var form = document.querySelector('.ask'); if (!form || form.dataset.bound) return; if (box) box.style.display = 'none'; form.dataset.bound = '1'; var input = document.getElementById('ask'); form.addEventListener('submit', function (ev) { ev.preventDefault(); if (!String(input.value || '').trim()) { if (box) box.style.display = 'none'; return; } var result = classifyLogFitInput(input.value); var records = parseLogFitSentence(input.value).records; if (!box) return; box.style.display = 'flex'; if (result.kind === 'request') { renderSuggestionPreview(input, box); return; } if (result.kind === 'plan_change') { renderPlanChangePreview(input, box); return; } if (result.kind === 'schedule') { renderPlanPreview(input, box); return; } if (!records.length) { box.innerHTML = '<span class="chip">코치 판별: 기록 없음</span><span>확인할 수 있는 기록이 없어요. 식사·운동·휴식을 구체적으로 적어 주세요.</span>'; return; } box.innerHTML = '<span class="chip">코치 판별: ' + (result.kind === 'request' ? '요청 → 계획 체인' : result.kind === 'schedule' ? '일정' : '기록 ' + records.length + '건') + '</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + r.item : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : '휴식') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>'; var save = box.querySelector('.save'); if (save) save.onclick = function () { saveToLogFit(input, box, records); }; }); }
+  function renderAsk(state) { var box = document.querySelector('[data-logfit="ask-result"]'); var form = document.querySelector('.ask'); if (!form || form.dataset.bound) return; if (box) box.style.display = 'none'; form.dataset.bound = '1'; var input = document.getElementById('ask'); form.addEventListener('submit', function (ev) { ev.preventDefault(); if (!String(input.value || '').trim()) { if (box) box.style.display = 'none'; return; } var result = classifyLogFitInput(input.value); var records = parseLogFitSentence(input.value).records; if (!box) return; box.style.display = 'flex'; if (result.kind === 'request') { renderSuggestionPreview(input, box); return; } if (result.kind === 'plan_change') { renderPlanChangePreview(input, box); return; } if (result.kind === 'schedule') { renderPlanPreview(input, box); return; } if (!records.length) { renderAiParse(input, box); return; } box.innerHTML = '<span class="chip">코치 판별: ' + (result.kind === 'request' ? '요청 → 계획 체인' : result.kind === 'schedule' ? '일정' : '기록 ' + records.length + '건') + '</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + r.item : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : '휴식') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>'; var save = box.querySelector('.save'); if (save) save.onclick = function () { saveToLogFit(input, box, records); }; }); }
+  // 규칙 기반 파서가 해석하지 못한 문장은 AI 에이전트(/api/agent/parse)가 이어받는다.
+  function renderAiParse(input, box) {
+    var fallbackMessage = '<span class="chip">코치 판별: 기록 없음</span><span>확인할 수 있는 기록이 없어요. 식사·운동·휴식을 구체적으로 적어 주세요.</span>';
+    if (typeof window.logfitAgentFetch !== 'function') { box.innerHTML = fallbackMessage; return; }
+    box.innerHTML = '<span class="chip">AI 코치</span><span>문장을 해석하고 있어요…</span>';
+    var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+    var profile = typeof window.logfitProfile === 'function' ? window.logfitProfile() : '';
+    window.logfitAgentFetch('/api/agent/parse', { text: input.value, today: today, profile: profile })
+      .then(function (result) {
+        var records = result && Array.isArray(result.records) ? result.records : [];
+        if (!records.length) { box.innerHTML = '<span class="chip">AI 코치</span><span>' + esc((result && result.note) || '확인할 수 있는 기록이 없어요. 식사·운동·휴식을 구체적으로 적어 주세요.') + '</span>'; return; }
+        box.innerHTML = '<span class="chip">AI 해석: 기록 ' + records.length + '건</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + (r.item || '') : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : '휴식') + (r.completion === 'planned' ? ' (계획)' : '') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>';
+        var save = box.querySelector('.save');
+        if (save) save.onclick = function () {
+          var completed = records.filter(function (r) { return r.completion === 'completed'; });
+          if (!completed.length || !window.LogFitRecords) { save.insertAdjacentHTML('afterend', '<span class="save-note">완료한 기록이 없어요. 앞으로 할 운동은 계획으로 입력해 주세요.</span>'); return; }
+          window.LogFitRecords.saveConfirmed(completed);
+          input.value = '';
+          box.style.display = 'none';
+        };
+      })
+      .catch(function (error) {
+        box.innerHTML = '<span class="chip">AI 코치</span><span>' + esc('AI 해석에 실패했어요: ' + (error && error.message || error)) + '</span>';
+      });
+  }
+
   // Future workout from the input box: preview, then the user's click registers it in this week's plan.
   function renderSuggestionPreview(input, box) {
     box.innerHTML = '<span class="chip">코치 판단: 추천 준비 중</span><span>최근 기록·캘린더·날씨를 확인하고 있어요.</span>';
@@ -1681,6 +1743,24 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     pushTimer = setTimeout(function () { window.logfitSyncPull(); }, 1500);
   };
 
+  // AI 에이전트 엔드포인트 호출 공통 헬퍼 (동기화 토큰 재사용)
+  window.logfitAgentFetch = function (path, payload) {
+    var config = loadConfig();
+    if (!isReady(config) || typeof fetch !== 'function') {
+      return Promise.reject(new Error('설정 탭에서 동기화 토큰을 먼저 저장해 주세요.'));
+    }
+    return fetch(resolveEndpoint(config) + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-logfit-token': config.token },
+      body: JSON.stringify(payload || {})
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) throw new Error((data && (data.message || data.error)) || ('HTTP ' + response.status));
+        return data;
+      });
+    });
+  };
+
   function initSyncSettings() {
     var endpointInput = document.getElementById('logfit-sync-endpoint');
     var tokenInput = document.getElementById('logfit-sync-token');
@@ -1702,6 +1782,81 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSyncSettings);
   else initSyncSettings();
+})();
+</script>
+
+<script>
+// AI 코치: 운동 프로필 설정 + 대화 카드 (/api/agent/coach)
+(function () {
+  'use strict';
+  var PROFILE_KEY = 'logfit.profile.v1';
+  var DEFAULT_PROFILE = '보통 주 2~3일 운동: 요가 40분, 근력운동 1시간';
+  function loadProfile() {
+    try { var value = localStorage.getItem(PROFILE_KEY); return value === null ? DEFAULT_PROFILE : value; } catch (error) { return DEFAULT_PROFILE; }
+  }
+  window.logfitProfile = loadProfile;
+
+  var history = [];
+
+  function init() {
+    var profileInput = document.getElementById('logfit-profile-input');
+    var profileSave = document.getElementById('logfit-profile-save-btn');
+    var profileStatus = document.getElementById('logfit-profile-status');
+    if (profileInput && profileSave) {
+      profileInput.value = loadProfile();
+      profileSave.addEventListener('click', function () {
+        try { localStorage.setItem(PROFILE_KEY, profileInput.value.trim()); } catch (error) {}
+        if (profileStatus) profileStatus.textContent = '저장됨 · AI 코치가 다음 답변부터 반영해요.';
+      });
+    }
+
+    var log = document.getElementById('logfit-aicoach-log');
+    var input = document.getElementById('logfit-aicoach-input');
+    var send = document.getElementById('logfit-aicoach-send');
+    if (!log || !input || !send) return;
+
+    function bubble(role, text, pending) {
+      var node = document.createElement('div');
+      node.className = 'ai-bubble ' + (role === 'user' ? 'user' : 'coach') + (pending ? ' pending' : '');
+      node.textContent = text;
+      log.appendChild(node);
+      log.scrollTop = log.scrollHeight;
+      return node;
+    }
+
+    function submit() {
+      var text = String(input.value || '').trim();
+      if (!text || send.disabled) return;
+      if (typeof window.logfitAgentFetch !== 'function') { bubble('coach', 'AI 코치를 사용하려면 설정 탭에서 동기화 토큰을 저장해 주세요.'); return; }
+      var empty = log.querySelector('.empty');
+      if (empty) empty.remove();
+      input.value = '';
+      send.disabled = true;
+      bubble('user', text);
+      history.push({ role: 'user', content: text });
+      var pending = bubble('coach', '기록과 날씨를 확인하는 중…', true);
+      var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+      window.logfitAgentFetch('/api/agent/coach', { messages: history.slice(-12), today: today, profile: loadProfile() })
+        .then(function (result) {
+          pending.remove();
+          var reply = (result && result.reply) || '답변을 받지 못했어요. 다시 시도해 주세요.';
+          bubble('coach', reply);
+          history.push({ role: 'assistant', content: reply });
+        })
+        .catch(function (error) {
+          pending.remove();
+          bubble('coach', '오류: ' + ((error && error.message) || error) + ' — 설정 탭에서 토큰을 확인해 주세요.');
+          history.pop();
+        })
+        .then(function () { send.disabled = false; input.focus(); });
+    }
+
+    send.addEventListener('click', submit);
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
 </script>
 

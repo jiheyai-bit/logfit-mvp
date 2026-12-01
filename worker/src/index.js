@@ -1,3 +1,5 @@
+import { handleAgentParse, handleAgentCoach } from './agent.js';
+
 const STATE_KEY = 'state.v1';
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 
@@ -59,13 +61,33 @@ export default {
       return jsonResponse({ ok: true, now: new Date().toISOString() });
     }
 
-    if (url.pathname !== '/api/records') {
+    const isAgentRoute = url.pathname === '/api/agent/parse' || url.pathname === '/api/agent/coach';
+    if (url.pathname !== '/api/records' && !isAgentRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
     const token = request.headers.get('x-logfit-token');
     if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
       return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    if (isAgentRoute) {
+      if (request.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      if (!env.ANTHROPIC_API_KEY) return jsonResponse({ error: 'agent_not_configured', message: 'ANTHROPIC_API_KEY secret이 등록되지 않았습니다.' }, 503);
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (error) {
+        return jsonResponse({ error: 'invalid_json' }, 400);
+      }
+      try {
+        const result = url.pathname === '/api/agent/parse'
+          ? await handleAgentParse(body, env)
+          : await handleAgentCoach(body, env);
+        return jsonResponse(result.body, result.status);
+      } catch (error) {
+        return jsonResponse({ error: 'agent_error', message: String(error && error.message || error).slice(0, 300) }, 502);
+      }
     }
 
     const state = await loadState(env);
