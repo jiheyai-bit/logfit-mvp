@@ -228,8 +228,8 @@ button{font-family:inherit;cursor:pointer}
 .ai-bubble.coach{align-self:flex-start;background:#F1F5F9;color:#0F172A;border-bottom-left-radius:4px}
 .ai-bubble.pending{opacity:.6;font-style:italic}
 .ai-coach-input{display:flex;gap:8px}
-.ai-coach-input input{flex:1;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;font:inherit}
-.ai-coach-input button{white-space:nowrap}
+.ai-coach-input input{flex:1 1 0;min-width:0;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;font:inherit}
+.ai-coach-input button{flex:0 0 auto;white-space:nowrap;height:42px;padding:0 18px;border:0;border-radius:10px;background:#2563EB;color:#fff;font-weight:800;font-size:14px}
 
 @media (max-width:480px){
   .header h1{white-space:normal}
@@ -242,11 +242,19 @@ button{font-family:inherit;cursor:pointer}
   .home-panel .home-card-toggle{display:none}
   .home-panel .next{padding:20px}
   .home-panel .next .next-body{padding-top:12px}
-  .ask{padding:14px 12px 12px 16px}
-  .ask input{font-size:16px}
-  .ask .mic,.ask .photo-trigger{width:42px;height:42px}
-  .ask-line{flex-wrap:wrap}
+  /* 헤더: 타이틀 옆 오른쪽 상단에 사용자 칩, 그 아래 상태 표시 */
+  .header{flex-wrap:nowrap;align-items:flex-start;gap:12px}
+  .header-right{flex-direction:column-reverse;align-items:flex-end;gap:8px;flex:0 0 auto}
+  .user-chip{padding:7px 14px 7px 9px;font-size:13px}
+  .user-chip .avatar{width:24px;height:24px;font-size:12px}
+  .status{font-size:11px;text-align:right}
+  /* 입력 카드: 입력창 한 줄 전체, 아래 줄에 📷·🎤(왼쪽)과 확인(오른쪽) */
+  .ask{padding:14px 14px 12px 14px}
+  .ask-line{flex-wrap:wrap;gap:10px 12px}
   .ask label{flex:0 0 100%}
+  .ask input{flex:0 0 100%;font-size:16px;padding:2px 0 8px;border-bottom:1px solid #374151}
+  .ask .mic,.ask .photo-trigger{width:44px;height:44px}
+  .ask .ask-submit{margin-left:auto;height:44px;padding:0 26px;border-radius:12px;font-size:15px}
   .tabbar{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
 }
 </style>
@@ -257,7 +265,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b12</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b13</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
