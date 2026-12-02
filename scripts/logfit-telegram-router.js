@@ -11,7 +11,10 @@ let parserContext;
 function getParserContext() {
   if (parserContext) return parserContext;
   const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  // 블록 순서에 의존하지 않고, 파서 함수가 정의된 스크립트 블록을 찾는다.
+  const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const script = blocks.find((block) => block.includes('function parseLogFitPlanIntent'));
+  if (!script) throw new Error('index.html에서 파서 스크립트 블록을 찾지 못했습니다');
   const noopNode = () => ({ addEventListener() {}, classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, appendChild() {}, click() {} });
   const document = { readyState: 'loading', addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }, getElementById() { return noopNode(); }, createElement() { return noopNode(); }, body: { appendChild() {}, removeChild() {} } };
   parserContext = { console, Date, Intl, Array, Number, String, JSON, Math, Object, RegExp, setTimeout, clearTimeout, localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, document, URL, Blob };
