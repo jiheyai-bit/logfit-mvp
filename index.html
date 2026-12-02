@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b11</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b12</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -425,72 +425,6 @@ button{font-family:inherit;cursor:pointer}
   </nav>
 </div>
 
-<script>
-// 탭 전환 비상용: 다른 스크립트가 실패해도 탭이 항상 동작하도록 click과 touchend 양쪽에서 처리
-(function () {
-  var lastSwitch = 0;
-  function findTab(node) {
-    while (node && node !== document && !(node.getAttribute && node.getAttribute('data-tab'))) node = node.parentNode;
-    return node && node !== document ? node : null;
-  }
-  function switchTab(name) {
-    var now = Date.now();
-    if (now - lastSwitch < 400) return; // click·touchend 중복 방지
-    lastSwitch = now;
-    var panels = document.querySelectorAll('[data-tab-panel]');
-    for (var i = 0; i < panels.length; i += 1) panels[i].hidden = panels[i].getAttribute('data-tab-panel') !== name;
-    var buttons = document.querySelectorAll('[data-tab]');
-    for (var j = 0; j < buttons.length; j += 1) buttons[j].setAttribute('aria-selected', String(buttons[j].getAttribute('data-tab') === name));
-    try { localStorage.setItem('logfit.ui.tab', name); } catch (error) {}
-  }
-  function handle(event) {
-    var tab = findTab(event.target);
-    if (!tab) return;
-    switchTab(tab.getAttribute('data-tab'));
-  }
-  document.addEventListener('click', handle, true);
-  document.addEventListener('touchend', handle, true);
-})();
-
-// iOS에서 탭 후 click 이벤트가 생성되지 않는 환경 보정:
-// 버튼류를 터치했는데 300ms 안에 click이 안 오면 합성 click을 쏴서 기존 핸들러가 그대로 동작하게 한다.
-(function () {
-  if (!('ontouchend' in document)) return;
-  var clickSeen = false;
-  var startX = 0;
-  var startY = 0;
-  document.addEventListener('click', function () { clickSeen = true; }, true);
-  document.addEventListener('touchstart', function (event) {
-    var touch = event.touches && event.touches[0];
-    if (touch) { startX = touch.clientX; startY = touch.clientY; }
-  }, true);
-  document.addEventListener('touchend', function (event) {
-    if (event.touches && event.touches.length) return; // 멀티터치 제외
-    var touch = event.changedTouches && event.changedTouches[0];
-    if (touch && (Math.abs(touch.clientX - startX) > 12 || Math.abs(touch.clientY - startY) > 12)) return; // 스크롤 제스처 제외
-    var node = event.target;
-    while (node && node !== document) {
-      var tag = node.tagName ? node.tagName.toLowerCase() : '';
-      if (tag === 'button' || tag === 'a' || tag === 'label' || tag === 'summary' || (node.getAttribute && node.getAttribute('role') === 'button')) break;
-      node = node.parentNode;
-    }
-    if (!node || node === document) return;
-    var target = node;
-    clickSeen = false;
-    setTimeout(function () {
-      if (clickSeen) return;
-      var synthetic;
-      try {
-        synthetic = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
-      } catch (error) {
-        synthetic = document.createEvent('MouseEvents');
-        synthetic.initMouseEvent('click', true, true, window, 1, 0, 0, 0, 0, false, false, false, false, 0, null);
-      }
-      target.dispatchEvent(synthetic);
-    }, 300);
-  }, true);
-})();
-</script>
 
 <script>
     'use strict';
@@ -1259,41 +1193,6 @@ button{font-family:inherit;cursor:pointer}
 
 </script>
 
-<script>
-// iOS PWA는 앱을 다시 열어도 예전 페이지를 재사용하므로, 배포 버전이 바뀌면 스스로 새로고침한다.
-(function () {
-  if (typeof fetch !== 'function') return;
-  var current = null;
-  function check() {
-    fetch('/version.txt', { cache: 'no-store' }).then(function (response) {
-      return response.ok ? response.text() : null;
-    }).then(function (value) {
-      if (!value) return;
-      value = value.trim();
-      if (current === null) { current = value; return; }
-      if (value !== current) location.reload();
-    }).catch(function () {});
-  }
-  check();
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
-  setInterval(check, 60000);
-})();
-</script>
-<script>
-// 휴대폰 등 콘솔을 볼 수 없는 환경에서 오류를 상태 줄에 표시하는 진단 장치
-(function () {
-  function report(error, source, line) {
-    try {
-      var message = error && error.message ? error.message : String(error || '알 수 없는 오류');
-      var node = document.querySelector('[data-logfit="status"]');
-      if (node) node.textContent = '⚠️ 오류: ' + message + (line ? ' @' + line : '');
-    } catch (ignored) {}
-  }
-  window.logfitReportError = report;
-  window.addEventListener('error', function (event) { report(event.error || event.message, event.filename, event.lineno); });
-  window.addEventListener('unhandledrejection', function (event) { report(event.reason); });
-})();
-</script>
 <script>
 (function () {
   'use strict';
@@ -2080,6 +1979,111 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+</script>
+
+
+<script>
+// 탭 전환 비상용: 다른 스크립트가 실패해도 탭이 항상 동작하도록 click과 touchend 양쪽에서 처리
+(function () {
+  var lastSwitch = 0;
+  function findTab(node) {
+    while (node && node !== document && !(node.getAttribute && node.getAttribute('data-tab'))) node = node.parentNode;
+    return node && node !== document ? node : null;
+  }
+  function switchTab(name) {
+    var now = Date.now();
+    if (now - lastSwitch < 400) return; // click·touchend 중복 방지
+    lastSwitch = now;
+    var panels = document.querySelectorAll('[data-tab-panel]');
+    for (var i = 0; i < panels.length; i += 1) panels[i].hidden = panels[i].getAttribute('data-tab-panel') !== name;
+    var buttons = document.querySelectorAll('[data-tab]');
+    for (var j = 0; j < buttons.length; j += 1) buttons[j].setAttribute('aria-selected', String(buttons[j].getAttribute('data-tab') === name));
+    try { localStorage.setItem('logfit.ui.tab', name); } catch (error) {}
+  }
+  function handle(event) {
+    var tab = findTab(event.target);
+    if (!tab) return;
+    switchTab(tab.getAttribute('data-tab'));
+  }
+  document.addEventListener('click', handle, true);
+  document.addEventListener('touchend', handle, true);
+})();
+
+// iOS에서 탭 후 click 이벤트가 생성되지 않는 환경 보정:
+// 버튼류를 터치했는데 300ms 안에 click이 안 오면 합성 click을 쏴서 기존 핸들러가 그대로 동작하게 한다.
+(function () {
+  if (!('ontouchend' in document)) return;
+  var clickSeen = false;
+  var startX = 0;
+  var startY = 0;
+  document.addEventListener('click', function () { clickSeen = true; }, true);
+  document.addEventListener('touchstart', function (event) {
+    var touch = event.touches && event.touches[0];
+    if (touch) { startX = touch.clientX; startY = touch.clientY; }
+  }, true);
+  document.addEventListener('touchend', function (event) {
+    if (event.touches && event.touches.length) return; // 멀티터치 제외
+    var touch = event.changedTouches && event.changedTouches[0];
+    if (touch && (Math.abs(touch.clientX - startX) > 12 || Math.abs(touch.clientY - startY) > 12)) return; // 스크롤 제스처 제외
+    var node = event.target;
+    while (node && node !== document) {
+      var tag = node.tagName ? node.tagName.toLowerCase() : '';
+      if (tag === 'button' || tag === 'a' || tag === 'label' || tag === 'summary' || (node.getAttribute && node.getAttribute('role') === 'button')) break;
+      node = node.parentNode;
+    }
+    if (!node || node === document) return;
+    var target = node;
+    clickSeen = false;
+    setTimeout(function () {
+      if (clickSeen) return;
+      var synthetic;
+      try {
+        synthetic = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
+      } catch (error) {
+        synthetic = document.createEvent('MouseEvents');
+        synthetic.initMouseEvent('click', true, true, window, 1, 0, 0, 0, 0, false, false, false, false, 0, null);
+      }
+      target.dispatchEvent(synthetic);
+    }, 300);
+  }, true);
+})();
+</script>
+
+<script>
+// iOS PWA는 앱을 다시 열어도 예전 페이지를 재사용하므로, 배포 버전이 바뀌면 스스로 새로고침한다.
+(function () {
+  if (typeof fetch !== 'function') return;
+  var current = null;
+  function check() {
+    fetch('/version.txt', { cache: 'no-store' }).then(function (response) {
+      return response.ok ? response.text() : null;
+    }).then(function (value) {
+      if (!value) return;
+      value = value.trim();
+      if (current === null) { current = value; return; }
+      if (value !== current) location.reload();
+    }).catch(function () {});
+  }
+  check();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  setInterval(check, 60000);
+})();
+</script>
+
+<script>
+// 휴대폰 등 콘솔을 볼 수 없는 환경에서 오류를 상태 줄에 표시하는 진단 장치
+(function () {
+  function report(error, source, line) {
+    try {
+      var message = error && error.message ? error.message : String(error || '알 수 없는 오류');
+      var node = document.querySelector('[data-logfit="status"]');
+      if (node) node.textContent = '⚠️ 오류: ' + message + (line ? ' @' + line : '');
+    } catch (ignored) {}
+  }
+  window.logfitReportError = report;
+  window.addEventListener('error', function (event) { report(event.error || event.message, event.filename, event.lineno); });
+  window.addEventListener('unhandledrejection', function (event) { report(event.reason); });
 })();
 </script>
 
