@@ -12,6 +12,7 @@
   "type": "commonjs",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
+    "@block65/webcrypto-web-push": "^2.0.0",
     "zod": "^4.6.7"
   }
 }

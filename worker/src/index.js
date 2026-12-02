@@ -1,5 +1,6 @@
-import { handleAgentParse, handleAgentCoach, handleAgentSuggest } from './agent.js';
+import { handleAgentParse, handleAgentCoach, handleAgentSuggest, runMorningSuggestion } from './agent.js';
 import { generateWeeklyReport, loadLatestReport, kstToday } from './report.js';
+import { addSubscription, removeSubscription, sendPushToAll } from './push.js';
 
 const STATE_KEY = 'state.v1';
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
@@ -64,13 +65,35 @@ export default {
 
     const isAgentRoute = url.pathname === '/api/agent/parse' || url.pathname === '/api/agent/coach' || url.pathname === '/api/agent/suggest';
     const isReportRoute = url.pathname === '/api/report/latest' || url.pathname === '/api/report/run';
-    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute) {
+    const isPushRoute = url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe' || url.pathname === '/api/push/test';
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
     const token = request.headers.get('x-logfit-token');
     if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
       return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    if (isPushRoute) {
+      if (request.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      let body = {};
+      try { body = await request.json(); } catch (error) { body = {}; }
+      try {
+        if (url.pathname === '/api/push/subscribe') {
+          const result = await addSubscription(env, body.subscription);
+          return jsonResponse(result.body, result.status);
+        }
+        if (url.pathname === '/api/push/unsubscribe') {
+          const result = await removeSubscription(env, String(body.endpoint || ''));
+          return jsonResponse(result.body, result.status);
+        }
+        // /api/push/test: 등록된 모든 기기로 즉시 테스트 알림
+        const push = await sendPushToAll(env, { title: 'LogFit 알림 테스트', body: '아침 5시 30분에 이 알림으로 운동 제안이 와요 🌅', tag: 'logfit-test', data: { url: './index.html' } });
+        return jsonResponse(push);
+      } catch (error) {
+        return jsonResponse({ error: 'push_error', message: String(error && error.message || error).slice(0, 300) }, 502);
+      }
     }
 
     if (isReportRoute) {
@@ -131,9 +154,13 @@ export default {
     return jsonResponse({ error: 'method_not_allowed' }, 405);
   },
 
-  // 매주 일요일 20:30 KST (11:30 UTC) 주간 리포트 생성 + (설정 시) 텔레그램 발송
+  // 크론: 일요일 20:30 KST 주간 리포트 / 매일 05:30 KST 아침 운동 제안 + 푸시
   async scheduled(event, env, ctx) {
     if (!env.ANTHROPIC_API_KEY) return;
+    if (event.cron === '30 20 * * *') {
+      ctx.waitUntil(runMorningSuggestion(env, kstToday(), sendPushToAll).catch(() => {}));
+      return;
+    }
     ctx.waitUntil(generateWeeklyReport(env, kstToday()).catch(() => {}));
   },
 };

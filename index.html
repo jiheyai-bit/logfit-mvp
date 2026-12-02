@@ -271,7 +271,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b15</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b16</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -396,8 +396,12 @@ button{font-family:inherit;cursor:pointer}
 
     <section class="panel" data-tab-panel="settings" hidden>
       <section class="card">
-        <div class="card-head"><div><h2>알림</h2><p class="sub">iPhone 잠금화면 푸시</p></div></div>
-        <p class="empty">Web Push 알림 설정은 feat/logfit-ios-push 작업을 합친 뒤 이 화면에서 켤 수 있어요.</p>
+        <div class="card-head"><div><h2>🌅 아침 알림</h2><p class="sub">매일 5:30, AI가 날씨를 보고 운동을 제안해요</p></div></div>
+        <div class="review-actions">
+          <button type="button" class="secondary" id="logfit-push-enable-btn">알림 켜기</button>
+          <button type="button" class="csv-btn" id="logfit-push-test-btn">테스트 발송</button>
+        </div>
+        <p class="muted" id="logfit-push-status">홈 화면에 설치한 앱에서만 알림을 받을 수 있어요.</p>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>나의 변화</h2><p class="sub">최근 신체 기록</p></div></div>
@@ -2000,6 +2004,58 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSuggest);
   else initSuggest();
+
+  // 아침 알림: 웹푸시 구독. 매일 5:30 KST 크론이 AI 제안을 만들어 발송한다.
+  var VAPID_PUBLIC_KEY = 'BJvcjfrH3PctJ-4Rxm4ibKbFz1M5jPfTwJleYdjy57QaZh3ouf4sj02_gIwtjkB3zwU-u04Cz2gams6mpsC-56Y';
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64);
+    var output = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+    return output;
+  }
+  function initPush() {
+    var enableBtn = document.getElementById('logfit-push-enable-btn');
+    var testBtn = document.getElementById('logfit-push-test-btn');
+    var statusEl = document.getElementById('logfit-push-status');
+    if (!enableBtn) return;
+    function say(text) { if (statusEl) statusEl.textContent = text; }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      say('이 환경은 푸시를 지원하지 않아요. iOS는 홈 화면에 설치한 앱에서 열어 주세요.');
+      enableBtn.disabled = true;
+      return;
+    }
+    navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { if (sub) { say('✅ 알림이 켜져 있어요 · 매일 아침 5:30 발송'); enableBtn.textContent = '알림 다시 등록'; } })
+      .catch(function () {});
+    enableBtn.addEventListener('click', function () {
+      if (typeof window.logfitAgentFetch !== 'function') { say('먼저 서버 동기화 카드에서 토큰을 저장해 주세요.'); return; }
+      enableBtn.disabled = true;
+      say('알림 권한 요청 중…');
+      Notification.requestPermission()
+        .then(function (perm) {
+          if (perm !== 'granted') throw new Error('알림 권한이 거부됐어요. 아이폰 설정 > LogFit > 알림에서 허용해 주세요.');
+          return navigator.serviceWorker.ready;
+        })
+        .then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }); })
+        .then(function (sub) { return window.logfitAgentFetch('/api/push/subscribe', { subscription: sub.toJSON() }); })
+        .then(function () { say('✅ 알림이 켜졌어요 · 매일 아침 5:30에 운동 제안이 와요'); enableBtn.textContent = '알림 다시 등록'; })
+        .catch(function (error) { say('실패: ' + ((error && error.message) || error)); })
+        .then(function () { enableBtn.disabled = false; });
+    });
+    if (testBtn) testBtn.addEventListener('click', function () {
+      if (typeof window.logfitAgentFetch !== 'function') { say('먼저 서버 동기화 카드에서 토큰을 저장해 주세요.'); return; }
+      testBtn.disabled = true;
+      window.logfitAgentFetch('/api/push/test', {})
+        .then(function (result) { say('테스트 발송 완료 · 성공 ' + (result.sent || 0) + '건' + (result.error ? ' (' + result.error + ')' : '')); })
+        .catch(function (error) { say('테스트 실패: ' + ((error && error.message) || error)); })
+        .then(function () { testBtn.disabled = false; });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPush);
+  else initPush();
 
   // 주간 리포트 카드: 저장된 리포트를 불러오고, 버튼으로 즉시 재생성한다.
   function initReport() {

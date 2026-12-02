@@ -116,6 +116,9 @@ export async function handleAgentSuggest(body, env) {
     .filter((s) => s && s.status !== 'cancelled' && (String(s.planned_start_at || '').slice(0, 10) === today || s.plan_date === today))
     .map((s) => (s.time_label || String(s.planned_start_at || '').slice(11, 16) || '시간 미정') + ' ' + (s.activity_name || '운동'));
   const avatar = LogFitAvatar.computeAvatarState(records, today);
+  const weekStart = LogFitAvatar.weekStartOf(today);
+  const weekRunCount = records.filter((r) => r && r.type === 'exercise' && r.record_date && r.record_date >= weekStart && r.record_date <= today && /러닝|달리|조깅/.test(String(r.exercise_type || ''))).length;
+  const isMorning = body.context === 'morning';
 
   const client = makeClient(env);
   const response = await client.messages.parse({
@@ -126,7 +129,11 @@ export async function handleAgentSuggest(body, env) {
       'LogFit 앱의 AI 운동 코치. 오늘 하루의 운동 제안 한 건을 만든다. 따뜻하고 간결한 한국어.',
       '- 오늘 날짜(KST): ' + today,
       '- 주간 목표는 운동한 날 3일. 무리한 강도는 권하지 않는다.',
-      '- 비·강풍·추위(5℃ 이하)·더위면 실내 운동을 권한다.',
+      isMorning ? '- 지금은 아침 5시 30분, 기상 알람과 함께 보내는 제안이다. 오늘 하루의 운동을 상쾌하게 시작할 수 있게 쓴다.' : '',
+      '- 제안 날씨 규칙(우선순위 순):',
+      '  1) 비가 오면(강수확률 60% 이상) 저녁 실내 운동을 제안한다.',
+      '  2) 바람이 강하지 않고(최대풍속 25km/h 미만) 기온이 영하 2℃ 이상이면 야외 아침 달리기 30분을 제안하기 좋은 날씨다.',
+      '  3) 아침 달리기는 주 2회를 목표로 한다. 이번 주 러닝 횟수가 2회 미만이고 날씨가 2)를 만족하면 아침 달리기 30분을 우선 제안한다. 이미 2회를 채웠으면 요가나 근력운동을 제안한다.',
       '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
       profile ? '- 사용자 평소 루틴: ' + profile : '',
     ].filter(Boolean).join('\n'),
@@ -136,6 +143,7 @@ export async function handleAgentSuggest(body, env) {
         weather: weather || '날씨 조회 실패',
         recent_7d_records: recent.slice(-30),
         today_plans: todayPlans,
+        this_week_run_count: weekRunCount,
         week_progress: { level: avatar.level, stage: avatar.stageName, this_week: avatar.thisWeek, streak_weeks: avatar.streakWeeks },
       }) + '\n위 데이터를 바탕으로 오늘 운동 제안을 만들어줘.',
     }],
@@ -146,6 +154,24 @@ export async function handleAgentSuggest(body, env) {
   const suggestion = Object.assign({}, parsed, { date: today, weather, generated_at: new Date().toISOString() });
   try { await env.LOGFIT_KV.put(cacheKey, JSON.stringify(suggestion), { expirationTtl: 172800 }); } catch (error) {}
   return { status: 200, body: { suggestion } };
+}
+
+// 매일 아침 5:30 KST 크론: 제안을 새로 만들어 캐시하고, 푸시 구독자에게 알림을 보낸다.
+export async function runMorningSuggestion(env, today, sendPushToAll) {
+  const result = await handleAgentSuggest({ today, force: true, context: 'morning' }, env);
+  if (result.status !== 200 || !result.body.suggestion) return { error: 'suggest_failed' };
+  const s = result.body.suggestion;
+  const w = s.weather;
+  const weatherLine = w && w.temp_max_c != null
+    ? ' (서울 ' + Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ', 강수 ' + w.precipitation_probability_pct + '%' : '') + ')'
+    : '';
+  const push = await sendPushToAll(env, {
+    title: '🌅 오늘 운동 제안' + weatherLine,
+    body: s.headline + '\n' + s.detail,
+    tag: 'logfit-morning',
+    data: { url: './index.html' },
+  });
+  return { suggestion: s, push };
 }
 
 export async function handleAgentCoach(body, env) {
