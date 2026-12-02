@@ -89,7 +89,7 @@ export default {
           return jsonResponse(result.body, result.status);
         }
         // /api/push/test: 등록된 모든 기기로 즉시 테스트 알림
-        const push = await sendPushToAll(env, { title: 'LogFit 알림 테스트', body: '아침 5시 30분에 이 알림으로 운동 제안이 와요 🌅', tag: 'logfit-test', data: { url: './index.html' } });
+        const push = await sendPushToAll(env, { title: 'LogFit 알림 테스트', body: '아침 5시 30분에 이 알림으로 운동 제안이 와요 🌅', tag: 'logfit-test', data: { url: './' } });
         return jsonResponse(push);
       } catch (error) {
         return jsonResponse({ error: 'push_error', message: String(error && error.message || error).slice(0, 300) }, 502);

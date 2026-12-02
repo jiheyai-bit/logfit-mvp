@@ -169,7 +169,7 @@ export async function runMorningSuggestion(env, today, sendPushToAll) {
     title: '🌅 오늘 운동 제안' + weatherLine,
     body: s.headline + '\n' + s.detail,
     tag: 'logfit-morning',
-    data: { url: './index.html' },
+    data: { url: './' },
   });
   return { suggestion: s, push };
 }

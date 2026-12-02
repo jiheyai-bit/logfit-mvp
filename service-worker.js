@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'logfit-shell-v5';
+const CACHE_NAME = 'logfit-shell-v6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -42,11 +42,18 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       // no-store skips the browser HTTP cache, so a plain reload always gets the newest page.
       fetch(request.url, { cache: 'no-store' }).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
+        // iOS는 리다이렉트를 거친 응답으로 내비게이션을 열 수 없으므로 ("has redirections" 오류)
+        // 본문만 꺼내 깨끗한 응답으로 다시 만든다.
+        const sanitize = response.redirected
+          ? response.blob().then((body) => new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers }))
+          : Promise.resolve(response);
+        return sanitize.then((clean) => {
+          if (clean.ok) {
+            const copy = clean.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return clean;
+        });
       }).catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
     );
     return;
@@ -79,7 +86,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = event.notification.data && event.notification.data.url || './index.html';
+  const target = event.notification.data && event.notification.data.url || './';
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
     const existing = clientList.find((client) => 'focus' in client);
     if (existing) { existing.navigate(target); return existing.focus(); }
