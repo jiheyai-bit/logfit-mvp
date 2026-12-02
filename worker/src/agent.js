@@ -8,6 +8,20 @@ import LogFitAvatar from '../../scripts/logfit-avatar.js';
 
 const MODEL = 'claude-opus-5-5';
 
+// 생활 패턴 기반 운동 가능 시간 (앱 index.html의 LogFitAvailability와 동일 규칙)
+const VACATION_SATURDAYS = ['2026-12-19'];
+function availabilityRule(today) {
+  const day = new Date(today + 'T12:00:00Z').getUTCDay();
+  const dayName = ['일', '월', '화', '수', '목', '금', '토'][day];
+  let rule;
+  if (day === 0) rule = '일요일이라 하루 종일 자유롭게 운동 가능.';
+  else if (day === 6) rule = VACATION_SATURDAYS.includes(today)
+    ? '방학 토요일이라 수업이 없어 하루 종일 운동 가능.'
+    : '토요일 대학원 수업(09~18시)이 있어 아침 06:00~07:00 또는 저녁 19:00 이후만 가능.';
+  else rule = '평일 근무(08:30~17:30)와 출퇴근을 고려해 아침 06:00~07:00 또는 저녁 19:00 이후만 가능.';
+  return '- 오늘은 ' + dayName + '요일. 운동 가능 시간: ' + rule + ' 제안 시간은 반드시 이 가능 시간 안에서 고른다.';
+}
+
 const RecordSchema = z.object({
   type: z.enum(['exercise', 'meal', 'rest']),
   record_date: z.string().describe('YYYY-MM-DD. 사용자가 날짜를 말하지 않았으면 오늘 날짜'),
@@ -128,6 +142,7 @@ export async function handleAgentSuggest(body, env) {
     system: [
       'LogFit 앱의 AI 운동 코치. 오늘 하루의 운동 제안 한 건을 만든다. 따뜻하고 간결한 한국어.',
       '- 오늘 날짜(KST): ' + today,
+      availabilityRule(today),
       '- 주간 목표는 운동한 날 3일. 무리한 강도는 권하지 않는다.',
       isMorning ? '- 지금은 아침 5시 30분, 기상 알람과 함께 보내는 제안이다. 오늘 하루의 운동을 상쾌하게 시작할 수 있게 쓴다.' : '',
       '- 제안 날씨 규칙(우선순위 순):',
@@ -228,6 +243,7 @@ export async function handleAgentCoach(body, env) {
       'LogFit 앱의 AI 운동 코치. 한국어로, 따뜻하지만 간결하게(3~6문장) 답한다.',
       '- 답변은 마크다운 없이 일반 텍스트로만 쓴다(별표·굵게·목록 기호 금지).',
       '- 오늘 날짜(KST): ' + today,
+      availabilityRule(today),
       '- 운동을 제안하거나 컨디션 상담을 할 때는 먼저 get_fitness_state로 기록 현황을 확인하고, 야외 운동이 관련되면 get_weather도 확인한다.',
       '- 주간 목표는 운동한 날 3일. 아바타는 달성 주 수로 성장하고, 근력 운동 누적으로 복근이 생긴다.',
       '- 구체적 제안은 시간대·운동·시간(분)을 명시한다. 무리한 강도는 권하지 않는다.',

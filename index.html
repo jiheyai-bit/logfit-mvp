@@ -271,7 +271,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b17</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b18</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1044,6 +1044,23 @@ button{font-family:inherit;cursor:pointer}
       }).catch(function () { return loadLogFitRecords(); });
     }
 
+    // 생활 패턴 기반 운동 가능 시간: 평일 근무(08:30~17:30)·토요일 대학원 수업(09~18시) 반영.
+    // 캘린더가 연결되면 캘린더가 우선이고, 이 규칙은 미연결 시 기본값이다.
+    function logfitAvailabilityFor(dateStr) {
+      var VACATION_SATURDAYS = ['2026-12-19']; // 방학이라 수업이 없는 토요일
+      var day = new Date(dateStr + 'T12:00:00Z').getUTCDay();
+      var morning = { start: '06:00', end: '07:00' };
+      var evening = { start: '19:00', end: '21:30' };
+      var daytime = { start: '10:00', end: '18:00' };
+      if (day === 0) return { note: '일요일 · 자유', windows: [morning, daytime, evening] };
+      if (day === 6) {
+        if (VACATION_SATURDAYS.indexOf(dateStr) >= 0) return { note: '방학 토요일 · 수업 없음', windows: [morning, daytime, evening] };
+        return { note: '토요일 수업 09~18시', windows: [morning, evening] };
+      }
+      return { note: '평일 근무 08:30~17:30', windows: [morning, evening] };
+    }
+    if (typeof globalThis !== 'undefined') globalThis.LogFitAvailability = { forDate: logfitAvailabilityFor };
+
     function loadLogFitCalendarWindows() {
       var panel = document.getElementById('logfit-calendar-panel');
       var status = document.getElementById('logfit-calendar-status');
@@ -1054,7 +1071,7 @@ button{font-family:inherit;cursor:pointer}
         status.textContent = data.connected ? 'Google Calendar의 바쁜 시간을 제외한 후보예요.' : 'Google Calendar가 연결되지 않아 기본 시간으로 제안해요.';
         windows.innerHTML = data.windows.slice(0, 3).map(function (item) { return '<div class="record-card"><strong>' + logFitEscapeHtml(item.start + ' ~ ' + item.end) + '</strong><span class="record-meta">30분 운동 가능 시간 · ' + logFitEscapeHtml(data.source) + '</span></div>'; }).join('') || '<p class="muted">오늘은 30분 운동 가능 시간을 찾지 못했어요.</p>';
         return data;
-      }).catch(function () { status.textContent = '캘린더를 확인하지 못해 기본 운동 시간을 사용해요.'; windows.innerHTML = '<div class="record-card"><strong>05:30 ~ 06:00</strong><span class="record-meta">캘린더 미연결 fallback</span></div>'; return null; });
+      }).catch(function () { var avail = logfitAvailabilityFor(getKstDate(new Date())); status.textContent = '생활 패턴 기준 운동 가능 시간이에요 · ' + avail.note; windows.innerHTML = avail.windows.map(function (item) { return '<div class="record-card"><strong>' + logFitEscapeHtml(item.start + ' ~ ' + item.end) + '</strong><span class="record-meta">30분 운동 가능 시간 · 생활 패턴</span></div>'; }).join(''); return null; });
     }
 
     function saveConfirmedLogFitRecords(records, now) {
@@ -1455,8 +1472,9 @@ button{font-family:inherit;cursor:pointer}
         host.innerHTML = (data.windows || []).slice(0, 3).map(function (item) { return '<div class="cal-slot">' + esc(item.start + ' ~ ' + item.end) + '<span>30분 운동 가능 · ' + esc(data.source || '') + '</span></div>'; }).join('') || '<div class="empty">오늘은 30분 운동 가능 시간을 찾지 못했어요.</div>';
       })
       .catch(function () {
-        if (status) status.textContent = '캘린더를 확인하지 못해 기본 시간을 안내해요.';
-        host.innerHTML = '<div class="cal-slot">05:30 ~ 06:00<span>캘린더 미연결 fallback</span></div>';
+        var avail = (typeof LogFitAvailability !== 'undefined' ? LogFitAvailability : window.LogFitAvailability).forDate(getKstDate(new Date()));
+        if (status) status.textContent = '생활 패턴 기준 운동 가능 시간이에요 · ' + avail.note;
+        host.innerHTML = avail.windows.map(function (item) { return '<div class="cal-slot">' + esc(item.start + ' ~ ' + item.end) + '<span>30분 운동 가능 · 생활 패턴</span></div>'; }).join('');
       });
   }
   // Pull the user's edits (date, distance, minutes, memo) back into the record before re-render or save.
