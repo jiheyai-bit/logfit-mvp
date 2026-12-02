@@ -82,11 +82,14 @@ const SuggestSchema = z.object({
   headline: z.string().describe('한 줄 운동 제안. 이모지 1개로 시작하고 시간대·운동·시간(분)을 포함. 예: "🧘 저녁 요가 40분 어때요?"'),
   detail: z.string().describe('제안 근거 2~3문장(한국어, 마크다운 금지). 날씨와 최근 기록을 자연스럽게 언급'),
   indoor: z.boolean().describe('실내 운동 제안이면 true'),
+  activity: z.string().describe('제안 운동 이름(예: 요가, 상체 근력운동, 러닝). 근력 운동이면 이름에 "근력"을 포함'),
+  duration_min: z.number().describe('제안 운동 시간(분)'),
+  time_label: z.enum(['아침', '점심', '저녁']).describe('추천 시간대'),
 });
 
 export async function handleAgentSuggest(body, env) {
   const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
-  const cacheKey = 'suggest.' + today;
+  const cacheKey = 'suggest.v2.' + today;
   if (!body.force) {
     try {
       const cached = await env.LOGFIT_KV.get(cacheKey);
