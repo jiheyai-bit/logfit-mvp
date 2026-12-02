@@ -220,6 +220,10 @@ button{font-family:inherit;cursor:pointer}
 .log-grid .v{min-width:0;overflow-wrap:anywhere}
 .log-title{overflow-wrap:anywhere}
 [data-logfit="decision-log"]{overflow-x:hidden}
+/* AI 오늘 제안 (홈 코칭 카드 내) */
+.next .ai-suggest{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(191,219,254,.25);font-size:13px;color:#DBEAFE;line-height:1.55}
+.next .ai-suggest .eyebrow{color:#93C5FD;font-size:11px;font-weight:700;letter-spacing:.04em}
+.next .ai-suggest strong{font-size:16px;color:#fff;line-height:1.4}
 /* AI 코치 채팅 */
 .ai-coach{display:flex;flex-direction:column;gap:10px}
 .ai-coach-log{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:4px 2px}
@@ -265,7 +269,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b13</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b14</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -304,6 +308,7 @@ button{font-family:inherit;cursor:pointer}
     <section class="panel home-panel" data-tab-panel="home" data-home-active="coach">
       <aside class="next area-next home-card" data-home-card="coach">
         <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
+        <div class="ai-suggest" data-logfit="ai-suggest" hidden></div>
         <button type="button" class="home-card-toggle" data-home-card-toggle="coach" aria-expanded="true">코칭 열기</button>
       </aside>
       <section class="card home-card" data-home-card="avatar">
@@ -1945,6 +1950,30 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     send.addEventListener('click', submit);
     input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
   }
+
+  // 홈 코칭 카드: AI가 날씨·최근 기록을 보고 만든 오늘 운동 제안 (하루 캐시, 워커 KV)
+  function initSuggest() {
+    var box = document.querySelector('[data-logfit="ai-suggest"]');
+    if (!box || typeof window.logfitAgentFetch !== 'function') return;
+    var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); };
+    var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+    window.logfitAgentFetch('/api/agent/suggest', { today: today, profile: loadProfile() })
+      .then(function (result) {
+        var s = result && result.suggestion;
+        if (!s || !s.headline) return;
+        var w = s.weather;
+        var weatherLine = w && w.temp_max_c != null
+          ? Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ' · 강수 ' + w.precipitation_probability_pct + '%' : '')
+          : '';
+        box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + '</div>'
+          + '<strong>' + esc(s.headline) + '</strong>'
+          + '<span>' + esc(s.detail) + '</span>';
+        box.hidden = false;
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSuggest);
+  else initSuggest();
 
   // 주간 리포트 카드: 저장된 리포트를 불러오고, 버튼으로 즉시 재생성한다.
   function initReport() {

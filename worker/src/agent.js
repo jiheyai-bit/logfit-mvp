@@ -77,6 +77,74 @@ async function fetchWeather(date) {
   };
 }
 
+// ───────────────────────── 오늘 운동 제안 (날씨 + 최근 기록 기반, 하루 캐시) ─────────────────────────
+const SuggestSchema = z.object({
+  headline: z.string().describe('한 줄 운동 제안. 이모지 1개로 시작하고 시간대·운동·시간(분)을 포함. 예: "🧘 저녁 요가 40분 어때요?"'),
+  detail: z.string().describe('제안 근거 2~3문장(한국어, 마크다운 금지). 날씨와 최근 기록을 자연스럽게 언급'),
+  indoor: z.boolean().describe('실내 운동 제안이면 true'),
+});
+
+export async function handleAgentSuggest(body, env) {
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
+  const cacheKey = 'suggest.' + today;
+  if (!body.force) {
+    try {
+      const cached = await env.LOGFIT_KV.get(cacheKey);
+      if (cached) return { status: 200, body: { suggestion: JSON.parse(cached), cached: true } };
+    } catch (error) {}
+  }
+
+  let weather = null;
+  try { weather = await fetchWeather(today); } catch (error) {}
+
+  const raw = await env.LOGFIT_KV.get('state.v1');
+  const state = raw ? JSON.parse(raw) : {};
+  const records = Array.isArray(state.records) ? state.records : [];
+  const schedules = Array.isArray(state.schedules) ? state.schedules : [];
+  const profile = String(body.profile || state.profile || '').slice(0, 500);
+
+  const cutoff = new Date(today + 'T00:00:00Z');
+  cutoff.setUTCDate(cutoff.getUTCDate() - 7);
+  const cutoffDate = cutoff.toISOString().slice(0, 10);
+  const recent = records
+    .filter((r) => r && r.record_date && r.record_date >= cutoffDate && r.record_date <= today)
+    .map((r) => r.record_date + ' ' + (r.type === 'meal' ? '식사 ' + (r.item || '') : (r.exercise_type || r.item || r.type)) + (r.duration_min ? ' ' + r.duration_min + '분' : ''));
+  const todayPlans = schedules
+    .filter((s) => s && s.status !== 'cancelled' && (String(s.planned_start_at || '').slice(0, 10) === today || s.plan_date === today))
+    .map((s) => (s.time_label || String(s.planned_start_at || '').slice(11, 16) || '시간 미정') + ' ' + (s.activity_name || '운동'));
+  const avatar = LogFitAvatar.computeAvatarState(records, today);
+
+  const client = makeClient(env);
+  const response = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 2048,
+    output_config: { format: zodOutputFormat(SuggestSchema, 'logfit_suggestion') },
+    system: [
+      'LogFit 앱의 AI 운동 코치. 오늘 하루의 운동 제안 한 건을 만든다. 따뜻하고 간결한 한국어.',
+      '- 오늘 날짜(KST): ' + today,
+      '- 주간 목표는 운동한 날 3일. 무리한 강도는 권하지 않는다.',
+      '- 비·강풍·추위(5℃ 이하)·더위면 실내 운동을 권한다.',
+      '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
+      profile ? '- 사용자 평소 루틴: ' + profile : '',
+    ].filter(Boolean).join('\n'),
+    messages: [{
+      role: 'user',
+      content: JSON.stringify({
+        weather: weather || '날씨 조회 실패',
+        recent_7d_records: recent.slice(-30),
+        today_plans: todayPlans,
+        week_progress: { level: avatar.level, stage: avatar.stageName, this_week: avatar.thisWeek, streak_weeks: avatar.streakWeeks },
+      }) + '\n위 데이터를 바탕으로 오늘 운동 제안을 만들어줘.',
+    }],
+  });
+
+  const parsed = response.parsed_output;
+  if (!parsed) return { status: 502, body: { error: 'suggest_failed' } };
+  const suggestion = Object.assign({}, parsed, { date: today, weather, generated_at: new Date().toISOString() });
+  try { await env.LOGFIT_KV.put(cacheKey, JSON.stringify(suggestion), { expirationTtl: 172800 }); } catch (error) {}
+  return { status: 200, body: { suggestion } };
+}
+
 export async function handleAgentCoach(body, env) {
   const history = Array.isArray(body.messages) ? body.messages : [];
   const clean = history

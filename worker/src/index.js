@@ -1,4 +1,4 @@
-import { handleAgentParse, handleAgentCoach } from './agent.js';
+import { handleAgentParse, handleAgentCoach, handleAgentSuggest } from './agent.js';
 import { generateWeeklyReport, loadLatestReport, kstToday } from './report.js';
 
 const STATE_KEY = 'state.v1';
@@ -62,7 +62,7 @@ export default {
       return jsonResponse({ ok: true, now: new Date().toISOString() });
     }
 
-    const isAgentRoute = url.pathname === '/api/agent/parse' || url.pathname === '/api/agent/coach';
+    const isAgentRoute = url.pathname === '/api/agent/parse' || url.pathname === '/api/agent/coach' || url.pathname === '/api/agent/suggest';
     const isReportRoute = url.pathname === '/api/report/latest' || url.pathname === '/api/report/run';
     if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
@@ -98,7 +98,9 @@ export default {
       try {
         const result = url.pathname === '/api/agent/parse'
           ? await handleAgentParse(body, env)
-          : await handleAgentCoach(body, env);
+          : url.pathname === '/api/agent/suggest'
+            ? await handleAgentSuggest(body, env)
+            : await handleAgentCoach(body, env);
         return jsonResponse(result.body, result.status);
       } catch (error) {
         return jsonResponse({ error: 'agent_error', message: String(error && error.message || error).slice(0, 300) }, 502);
