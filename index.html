@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b10</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b11</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -442,8 +442,6 @@ button{font-family:inherit;cursor:pointer}
     var buttons = document.querySelectorAll('[data-tab]');
     for (var j = 0; j < buttons.length; j += 1) buttons[j].setAttribute('aria-selected', String(buttons[j].getAttribute('data-tab') === name));
     try { localStorage.setItem('logfit.ui.tab', name); } catch (error) {}
-    var statusNode = document.querySelector('[data-logfit="status"]');
-    if (statusNode) statusNode.textContent = '탭 전환: ' + name;
   }
   function handle(event) {
     var tab = findTab(event.target);
@@ -452,6 +450,45 @@ button{font-family:inherit;cursor:pointer}
   }
   document.addEventListener('click', handle, true);
   document.addEventListener('touchend', handle, true);
+})();
+
+// iOS에서 탭 후 click 이벤트가 생성되지 않는 환경 보정:
+// 버튼류를 터치했는데 300ms 안에 click이 안 오면 합성 click을 쏴서 기존 핸들러가 그대로 동작하게 한다.
+(function () {
+  if (!('ontouchend' in document)) return;
+  var clickSeen = false;
+  var startX = 0;
+  var startY = 0;
+  document.addEventListener('click', function () { clickSeen = true; }, true);
+  document.addEventListener('touchstart', function (event) {
+    var touch = event.touches && event.touches[0];
+    if (touch) { startX = touch.clientX; startY = touch.clientY; }
+  }, true);
+  document.addEventListener('touchend', function (event) {
+    if (event.touches && event.touches.length) return; // 멀티터치 제외
+    var touch = event.changedTouches && event.changedTouches[0];
+    if (touch && (Math.abs(touch.clientX - startX) > 12 || Math.abs(touch.clientY - startY) > 12)) return; // 스크롤 제스처 제외
+    var node = event.target;
+    while (node && node !== document) {
+      var tag = node.tagName ? node.tagName.toLowerCase() : '';
+      if (tag === 'button' || tag === 'a' || tag === 'label' || tag === 'summary' || (node.getAttribute && node.getAttribute('role') === 'button')) break;
+      node = node.parentNode;
+    }
+    if (!node || node === document) return;
+    var target = node;
+    clickSeen = false;
+    setTimeout(function () {
+      if (clickSeen) return;
+      var synthetic;
+      try {
+        synthetic = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
+      } catch (error) {
+        synthetic = document.createEvent('MouseEvents');
+        synthetic.initMouseEvent('click', true, true, window, 1, 0, 0, 0, 0, false, false, false, false, 0, null);
+      }
+      target.dispatchEvent(synthetic);
+    }, 300);
+  }, true);
 })();
 </script>
 
