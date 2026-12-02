@@ -188,6 +188,8 @@ button{font-family:inherit;cursor:pointer}
 .today-records{display:flex;flex-wrap:wrap;gap:8px}
 .today-chip{display:inline-flex;align-items:center;gap:6px;background:#F3F4F6;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700}
 .today-chip .src{font-weight:400;color:var(--muted);font-size:11px}
+.today-chip.plan-chip{background:#fff;border:1.5px dashed #9CA3AF}
+.today-chip .plan-complete{height:30px;padding:0 12px;border:0;border-radius:999px;background:#16A34A;color:#fff;font-weight:700;font-size:12px}
 .cal-windows{display:flex;flex-direction:column;gap:8px}
 .cal-slot{display:flex;justify-content:space-between;align-items:center;background:#F3F4F6;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
 .cal-slot span{font-weight:400;color:var(--muted);font-size:12px}
@@ -271,7 +273,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b18</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b19</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1161,6 +1163,21 @@ button{font-family:inherit;cursor:pointer}
         saveLogFitSchedule(schedule);
         return schedule;
       },
+      // 계획 완료 처리: 계획을 completed로 바꾸고 연결된 운동 기록을 자동 생성한다.
+      completePlan: function (scheduleId) {
+        var key = 'logfit.schedules.v1';
+        var existing = [];
+        try { existing = JSON.parse(localStorage.getItem(key) || '[]'); } catch (error) { existing = []; }
+        if (!Array.isArray(existing)) return null;
+        var target = existing.find(function (item) { return item && item.schedule_id === scheduleId; });
+        if (!target) return null;
+        var records = loadLogFitRecords();
+        var result = promoteScheduleCompletion(target, { status: 'completed' }, records);
+        saveLogFitSchedule(result.schedule);
+        var created = result.records.filter(function (record) { return record.linked_schedule_id === scheduleId && !records.some(function (old) { return old.id === record.id; }); });
+        if (created.length) saveConfirmedLogFitRecords(created);
+        return result.schedule;
+      },
       cancelPlan: function (change) {
         var key = 'logfit.schedules.v1';
         var existing = [];
@@ -1455,11 +1472,28 @@ button{font-family:inherit;cursor:pointer}
     if (!host) return;
     var today = getKstDate(new Date());
     var list = (state.records || []).filter(function (record) { return record.record_date === today; });
-    host.innerHTML = list.length ? list.map(function (record) {
+    // 오늘 날짜의 미완료 계획: 탭 한 번으로 완료 기록까지 만든다.
+    var pendingPlans = (state.schedules || []).filter(function (s) {
+      if (!s || !s.schedule_id || s.status === 'cancelled' || s.status === 'completed') return false;
+      var date = s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : (s.plan_date || null);
+      return date === today;
+    });
+    var planHtml = pendingPlans.map(function (s) {
+      var minutes = Number(s.expected_duration_min);
+      return '<div class="today-chip plan-chip">📋 ' + esc((s.time_label ? s.time_label + ' · ' : '') + (s.activity_name || '운동')) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<button type="button" class="plan-complete" data-complete-plan="' + esc(s.schedule_id) + '">✅ 완료</button></div>';
+    }).join('');
+    host.innerHTML = planHtml + (list.length ? list.map(function (record) {
       var name = record.type === 'meal' ? (record.meal_period ? record.meal_period + ' ' : '') + (record.item || '식사') : record.type === 'rest' ? '휴식' : (record.exercise_type || record.activity_name || record.item || '운동');
       var minutes = Number(record.duration_min);
       return '<div class="today-chip">' + emoji(record.exercise_type || record.activity_name || record.item, record.type) + ' ' + esc(name) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<span class="src">' + sourceLabel(record) + '</span></div>';
-    }).join('') : '<div class="empty">오늘 저장된 기록이 없어요.</div>';
+    }).join('') : (planHtml ? '' : '<div class="empty">오늘 저장된 기록이 없어요.</div>'));
+    host.querySelectorAll('[data-complete-plan]').forEach(function (btn) {
+      btn.onclick = function () {
+        if (!window.LogFitSchedules || typeof window.LogFitSchedules.completePlan !== 'function') return;
+        var done = window.LogFitSchedules.completePlan(btn.dataset.completePlan);
+        if (done) load();
+      };
+    });
   }
   function renderCalendarWindows() {
     var status = document.querySelector('[data-logfit="calendar-status"]');
