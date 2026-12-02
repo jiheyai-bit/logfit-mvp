@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b9</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b10</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -426,19 +426,32 @@ button{font-family:inherit;cursor:pointer}
 </div>
 
 <script>
-// 탭 전환 비상용: 다른 스크립트가 실패해도 탭은 항상 동작하도록 문서 위임으로 처리
+// 탭 전환 비상용: 다른 스크립트가 실패해도 탭이 항상 동작하도록 click과 touchend 양쪽에서 처리
 (function () {
-  document.addEventListener('click', function (event) {
-    var target = event.target;
-    while (target && target !== document && !(target.getAttribute && target.getAttribute('data-tab'))) target = target.parentNode;
-    if (!target || target === document) return;
-    var name = target.getAttribute('data-tab');
+  var lastSwitch = 0;
+  function findTab(node) {
+    while (node && node !== document && !(node.getAttribute && node.getAttribute('data-tab'))) node = node.parentNode;
+    return node && node !== document ? node : null;
+  }
+  function switchTab(name) {
+    var now = Date.now();
+    if (now - lastSwitch < 400) return; // click·touchend 중복 방지
+    lastSwitch = now;
     var panels = document.querySelectorAll('[data-tab-panel]');
     for (var i = 0; i < panels.length; i += 1) panels[i].hidden = panels[i].getAttribute('data-tab-panel') !== name;
     var buttons = document.querySelectorAll('[data-tab]');
     for (var j = 0; j < buttons.length; j += 1) buttons[j].setAttribute('aria-selected', String(buttons[j].getAttribute('data-tab') === name));
     try { localStorage.setItem('logfit.ui.tab', name); } catch (error) {}
-  }, true);
+    var statusNode = document.querySelector('[data-logfit="status"]');
+    if (statusNode) statusNode.textContent = '탭 전환: ' + name;
+  }
+  function handle(event) {
+    var tab = findTab(event.target);
+    if (!tab) return;
+    switchTab(tab.getAttribute('data-tab'));
+  }
+  document.addEventListener('click', handle, true);
+  document.addEventListener('touchend', handle, true);
 })();
 </script>
 
