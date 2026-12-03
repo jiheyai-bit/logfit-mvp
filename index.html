@@ -273,7 +273,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b20</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b21</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1558,7 +1558,21 @@ button{font-family:inherit;cursor:pointer}
       fetch(bridge + '/api/dashboard-records', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: normalized.raw_text, records: [normalized] }) })
         .then(function (response) { if (!response.ok) throw new Error('bridge_http_' + response.status); return response.json(); })
         .then(function (resultValue) { if (resultValue.error) throw new Error(resultValue.error); if (statusNode) statusNode.textContent = resultValue.duplicate ? '이미 저장된 운동 기록이에요.' : '운동 기록을 저장했어요.'; if (saveStatus) saveStatus.textContent = resultValue.duplicate ? '이미 저장된 기록이에요.' : '저장 완료'; confirm.textContent = resultValue.duplicate ? '이미 저장됨' : '저장 완료'; })
-        .catch(function () { if (statusNode) statusNode.textContent = '저장하지 못했어요. LogFit 연결을 확인해 주세요.'; if (saveStatus) saveStatus.textContent = '저장 실패 · 다시 시도해 주세요.'; confirm.disabled = false; confirm.textContent = '다시 저장'; });
+        .catch(function () {
+          // 브리지가 없는 배포 환경(휴대폰)에서는 로컬 저장으로 폴백한다.
+          if (window.LogFitRecords) {
+            window.LogFitRecords.saveConfirmed([normalized]);
+            if (statusNode) statusNode.textContent = '운동 기록을 저장했어요.';
+            if (saveStatus) saveStatus.textContent = '저장 완료';
+            confirm.textContent = '저장 완료';
+            load();
+            return;
+          }
+          if (statusNode) statusNode.textContent = '저장하지 못했어요. LogFit 연결을 확인해 주세요.';
+          if (saveStatus) saveStatus.textContent = '저장 실패 · 다시 시도해 주세요.';
+          confirm.disabled = false;
+          confirm.textContent = '다시 저장';
+        });
     };
   }
   function runLogFitPhotoOcr(file, onProgress) {
