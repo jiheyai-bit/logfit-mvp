@@ -295,7 +295,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b30</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b31</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1918,10 +1918,16 @@ button{font-family:inherit;cursor:pointer}
     var statusEl = document.querySelector('[data-logfit="status"]');
     if (statusEl) statusEl.textContent = statusPrefix + ' · 기록 ' + (s.records || []).filter(function (r) { return !(r && r.deleted); }).length + '건 · 계획 ' + ((s.plans && s.plans[0] && s.plans[0].items) || []).length + '건';
   }
+  function syncConfigured() {
+    if (typeof window.logfitSyncReady === 'function') return window.logfitSyncReady();
+    // 첫 load()는 동기화 블록이 정의되기 전에 돌 수 있으므로 설정을 직접 읽는다
+    // (브리지 화면이 먼저 그려졌다가 서버 화면으로 바뀌는 깜빡임 방지).
+    try { var c = JSON.parse(localStorage.getItem('logfit.sync.v1') || 'null') || {}; return Boolean(c.token); } catch (e) { return false; }
+  }
   function load() {
     // 동기화 토큰이 설정된 브라우저(폰·웹 모두)는 서버 동기화 데이터를 쓴다.
     // 브리지(127.0.0.1 개발 서버)는 토큰이 없는 개발 환경에서만 사용해, 웹과 앱이 같은 데이터를 보게 한다.
-    if (typeof window.logfitSyncReady === 'function' && window.logfitSyncReady()) {
+    if (syncConfigured()) {
       if (!syncPulledOnce && typeof window.logfitSyncPull === 'function') {
         syncPulledOnce = true;
         window.logfitSyncPull().then(function () { renderFromLocal('서버 동기화 모드'); });
