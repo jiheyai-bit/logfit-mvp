@@ -200,6 +200,10 @@ button{font-family:inherit;cursor:pointer}
 .manage-row .u{color:var(--muted);font-size:11px}
 .manage-row .row-del{height:34px;padding:0 10px;border:1px solid #FCA5A5;border-radius:8px;background:#fff;color:#B91C1C;font-weight:700;font-size:12px;white-space:nowrap}
 .manage-row .row-del.danger{background:#DC2626;color:#fff;border-color:#DC2626}
+.deleted-box{margin-top:4px}
+.deleted-box summary{font-size:12px;color:var(--muted);cursor:pointer;padding:4px 0}
+.manage-row.deleted{opacity:.75;background:#FEF2F2;border-color:#FECACA;margin-top:8px}
+.manage-row .row-restore{height:34px;padding:0 12px;border:1px solid #86EFAC;border-radius:8px;background:#fff;color:#15803D;font-weight:700;font-size:12px;white-space:nowrap}
 .today-chip .plan-complete{height:30px;padding:0 12px;border:0;border-radius:999px;background:#16A34A;color:#fff;font-weight:700;font-size:12px}
 .cal-windows{display:flex;flex-direction:column;gap:8px}
 .cal-slot{display:flex;justify-content:space-between;align-items:center;background:#F3F4F6;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
@@ -284,7 +288,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b23</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b24</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -577,6 +581,10 @@ button{font-family:inherit;cursor:pointer}
       };
       if (normalized.duration_min !== null && (!Number.isFinite(normalized.duration_min) || normalized.duration_min < 0)) normalized.duration_min = null;
       if (!['meal', 'exercise', 'rest'].includes(normalized.type)) normalized.type = 'meal';
+      // 계획 연결·사진 OCR 부가 정보는 저장 시 유실되지 않게 통과시킨다.
+      ['linked_schedule_id', 'body_part', 'distance_km', 'pace_sec_per_km', 'note', 'source', 'deleted', 'deleted_at'].forEach(function (field) {
+        if (input[field] !== undefined && input[field] !== null) normalized[field] = input[field];
+      });
       return normalized;
     }
 
@@ -1062,6 +1070,19 @@ button{font-family:inherit;cursor:pointer}
       }).catch(function () { return loadLogFitRecords(); });
     }
 
+    // 기록과 연결된 계획의 상태를 맞춘다 (기록 삭제 → 계획 되돌림, 복원 → 계획 완료).
+    function setLinkedScheduleStatus(scheduleId, status, linkedRecordId) {
+      var key = 'logfit.schedules.v1';
+      var schedules = [];
+      try { schedules = JSON.parse(localStorage.getItem(key) || '[]'); } catch (error) { return; }
+      if (!Array.isArray(schedules)) return;
+      var schedule = schedules.find(function (item) { return item && item.schedule_id === scheduleId; });
+      if (!schedule) return;
+      schedule.status = status;
+      schedule.linked_record_id = linkedRecordId;
+      try { localStorage.setItem(key, JSON.stringify(schedules)); } catch (error) {}
+    }
+
     // 생활 패턴 기반 운동 가능 시간: 평일 근무(08:30~17:30)·토요일 대학원 수업(09~18시) 반영.
     // 캘린더가 연결되면 캘린더가 우선이고, 이 규칙은 미연결 시 기본값이다.
     function logfitAvailabilityFor(dateStr) {
@@ -1174,6 +1195,21 @@ button{font-family:inherit;cursor:pointer}
         target.deleted = true;
         target.deleted_at = new Date().toISOString();
         localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
+        // 완료된 계획에서 나온 기록이면, 계획도 다시 '예정'으로 되돌려 상태를 맞춘다.
+        if (target.linked_schedule_id) setLinkedScheduleStatus(target.linked_schedule_id, 'scheduled', null);
+        if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
+        if (typeof window !== 'undefined' && typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
+        return true;
+      },
+      // 삭제 취소: deleted 표시를 걷어내고, 연결된 계획이 있으면 다시 완료로 맞춘다.
+      restore: function (id) {
+        var records = loadLogFitRecords();
+        var target = records.find(function (record) { return record && record.id === id; });
+        if (!target || !target.deleted) return false;
+        target.deleted = false;
+        delete target.deleted_at;
+        localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
+        if (target.linked_schedule_id) setLinkedScheduleStatus(target.linked_schedule_id, 'completed', target.id);
         if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
         if (typeof window !== 'undefined' && typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
         return true;
@@ -1211,7 +1247,8 @@ button{font-family:inherit;cursor:pointer}
         if (!Array.isArray(existing)) return null;
         var target = existing.find(function (item) { return item && item.schedule_id === scheduleId; });
         if (!target) return null;
-        var records = loadLogFitRecords();
+        // 삭제된 기록은 중복 완료 판정에서 제외한다 (지운 뒤 다시 완료할 수 있게).
+        var records = loadLogFitRecords().filter(function (record) { return record && !record.deleted; });
         var result = promoteScheduleCompletion(target, { status: 'completed' }, records);
         saveLogFitSchedule(result.schedule);
         var created = result.records.filter(function (record) { return record.linked_schedule_id === scheduleId && !records.some(function (old) { return old.id === record.id; }); });
@@ -1558,13 +1595,26 @@ button{font-family:inherit;cursor:pointer}
     var list = (state.records || []).slice().sort(function (a, b) {
       return String(b.record_date || '').localeCompare(String(a.record_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
     }).slice(0, 30);
-    if (!list.length) { host.innerHTML = '<div class="empty">기록이 없어요.</div>'; return; }
+    // 최근 삭제: 소프트 삭제된 기록을 복원할 수 있게 보여준다 (localStorage 원본에서 읽음).
+    var deletedList = [];
+    try { deletedList = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).filter(function (r) { return r && r.deleted; }).slice(-10).reverse(); } catch (error) { deletedList = []; }
+    var nameOf = function (r) { return r.type === 'meal' ? (r.meal_period ? r.meal_period + ' ' : '') + (r.item || '식사') : r.type === 'rest' ? '휴식' : (r.exercise_type || r.activity_name || r.item || '운동'); };
+    var deletedHtml = deletedList.length
+      ? '<details class="deleted-box"><summary>최근 삭제 ' + deletedList.length + '건 · 복원 가능</summary>' + deletedList.map(function (r) {
+          return '<div class="manage-row deleted"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(nameOf(r)) + (r.duration_min ? ' · ' + r.duration_min + '분' : '') + '</span><button type="button" class="row-restore" data-restore-record="' + esc(r.id || '') + '">복원</button></div>';
+        }).join('') + '</details>'
+      : '';
+    if (!list.length && !deletedList.length) { host.innerHTML = '<div class="empty">기록이 없어요.</div>'; return; }
     host.innerHTML = list.map(function (r) {
-      var name = r.type === 'meal' ? (r.meal_period ? r.meal_period + ' ' : '') + (r.item || '식사') : r.type === 'rest' ? '휴식' : (r.exercise_type || r.activity_name || r.item || '운동');
-      return '<div class="manage-row" data-record-id="' + esc(r.id || '') + '"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(name) + '</span>'
+      return '<div class="manage-row" data-record-id="' + esc(r.id || '') + '"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(nameOf(r)) + '</span>'
         + (r.type === 'exercise' ? '<input class="m" type="number" min="0" inputmode="numeric" value="' + (r.duration_min == null ? '' : r.duration_min) + '" aria-label="운동 시간(분)"><span class="u">분</span>' : '')
         + '<button type="button" class="row-del" data-del-record="' + esc(r.id || '') + '">삭제</button></div>';
-    }).join('');
+    }).join('') + deletedHtml;
+    host.querySelectorAll('[data-restore-record]').forEach(function (btn) {
+      btn.onclick = function () {
+        if (window.LogFitRecords && typeof window.LogFitRecords.restore === 'function' && window.LogFitRecords.restore(btn.dataset.restoreRecord)) load();
+      };
+    });
     host.querySelectorAll('.manage-row input.m').forEach(function (input) {
       input.onchange = function () {
         var row = input.closest('.manage-row');
