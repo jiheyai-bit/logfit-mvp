@@ -292,7 +292,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b27</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b28</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1883,14 +1883,28 @@ button{font-family:inherit;cursor:pointer}
     });
     if (fromBridge) { try { ensureTodaySuggestion(s); } catch (e) {} }
   }
+  var syncPulledOnce = false;
+  function renderFromLocal(statusPrefix) {
+    var s;
+    try { s = localState(); } catch (error) { s = { records: [], schedules: [], plans: [], events: [] }; }
+    renderAll(s, false);
+    var statusEl = document.querySelector('[data-logfit="status"]');
+    if (statusEl) statusEl.textContent = statusPrefix + ' · 기록 ' + (s.records || []).filter(function (r) { return !(r && r.deleted); }).length + '건 · 계획 ' + ((s.plans && s.plans[0] && s.plans[0].items) || []).length + '건';
+  }
   function load() {
+    // 동기화 토큰이 설정된 브라우저(폰·웹 모두)는 서버 동기화 데이터를 쓴다.
+    // 브리지(127.0.0.1 개발 서버)는 토큰이 없는 개발 환경에서만 사용해, 웹과 앱이 같은 데이터를 보게 한다.
+    if (typeof window.logfitSyncReady === 'function' && window.logfitSyncReady()) {
+      if (!syncPulledOnce && typeof window.logfitSyncPull === 'function') {
+        syncPulledOnce = true;
+        window.logfitSyncPull().then(function () { renderFromLocal('서버 동기화 모드'); });
+        return;
+      }
+      renderFromLocal('서버 동기화 모드');
+      return;
+    }
     fetch(bridge+'/api/state').then(function(r){return r.json();}).then(function(s){renderAll(s, true);}).catch(function(){
-      var s;
-      try { s = localState(); } catch (error) { s = { records: [], schedules: [], plans: [], events: [] }; }
-      renderAll(s, false);
-      // 로컬 모드임을 상태 줄에 표시 (브리지 미연결 환경 진단용)
-      var statusEl = document.querySelector('[data-logfit="status"]');
-      if (statusEl) statusEl.textContent = '로컬 모드 · 기록 ' + (s.records || []).length + '건 · 계획 ' + ((s.plans && s.plans[0] && s.plans[0].items) || []).length + '건';
+      renderFromLocal('로컬 모드');
     });
   }
   if (document.getElementById('ask')) {
@@ -2030,6 +2044,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   }
 
   // 로컬 상태를 올리고 서버가 병합한 전체 상태를 받아 저장한다.
+  // 동기화 토큰이 설정된 브라우저인지 (설정됐으면 대시보드는 브리지 대신 서버 데이터를 쓴다)
+  window.logfitSyncReady = function () { return isReady(loadConfig()); };
+
   window.logfitSyncPull = function () {
     var config = loadConfig();
     if (!isReady(config) || typeof fetch !== 'function') return Promise.resolve(null);
