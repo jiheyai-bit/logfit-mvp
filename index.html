@@ -131,7 +131,9 @@ button{font-family:inherit;cursor:pointer}
 .day .plan,.day .act{border-radius:12px;padding:10px 6px;font-size:12px;font-weight:700;text-align:center;display:flex;align-items:center;justify-content:center}
 .day .plan{background:#F3F4F6;color:#374151;min-height:40px}
 .day .plan.future{background:var(--blue-soft)}
-.day .plan.multi{flex-direction:column;gap:2px;font-size:14px;line-height:1.1}
+.day .plan.multi{flex-direction:column;gap:2px;line-height:1.1}
+.day .plan.multi .multi-top{display:inline-flex;align-items:center;gap:3px;font-size:15px}
+.day .plan.multi .more{font-style:normal;font-size:9px;font-weight:800;background:#1D4ED8;color:#fff;border-radius:999px;padding:1px 5px}
 .day .plan.multi small{font-size:9px;font-weight:700;overflow-wrap:anywhere}
 .day .act{flex-direction:column;gap:4px;min-height:64px}
 .day .act.done{background:var(--done-bg);color:var(--done-fg)}
@@ -290,7 +292,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b25</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b26</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1481,7 +1483,7 @@ button{font-family:inherit;cursor:pointer}
       // 계획이 여러 개여도 한 블록에 합쳐 그려 요일별 높이를 맞춘다 (위=계획, 아래=실제 정렬 유지).
       var plannedHtml = !dayPlans.length ? '' : dayPlans.length === 1
         ? '<div class="plan future" title="' + esc((dayPlans[0].time || dayPlans[0].time_label || '시간 미정') + ' · ' + (dayPlans[0].raw_text || dayPlans[0].activity)) + '">' + esc(emoji(dayPlans[0].activity) + ' ' + dayPlans[0].activity + (dayPlans[0].distance_km ? ' ' + dayPlans[0].distance_km + 'km' : '')) + '</div>'
-        : '<div class="plan future multi" title="' + esc(dayPlans.map(function (item) { return (item.time || item.time_label || '시간 미정') + ' ' + (item.raw_text || item.activity); }).join(' / ')) + '">' + dayPlans.map(function (item) { return esc(emoji(item.activity)); }).join('') + '<small>' + esc(dayPlans.map(function (item) { return item.activity; }).join('·')) + '</small></div>';
+        : '<div class="plan future multi" title="' + esc(dayPlans.map(function (item) { return (item.time || item.time_label || '시간 미정') + ' ' + (item.raw_text || item.activity); }).join(' / ')) + '"><span class="multi-top">' + esc(emoji(dayPlans[0].activity)) + '<i class="more">+' + (dayPlans.length - 1) + '</i></span><small>' + esc(dayPlans.map(function (item) { return item.activity; }).join('·')) + '</small></div>';
       var planHtml = unplanned
         ? '<div class="plan unplanned" title="계획 없이 한 운동: ' + esc(kinds.map(function (k) { return k[1]; }).join(', ')) + '">' + kinds.map(function (k) { return k[0]; }).join('') + (kinds.length === 1 ? '<small>' + esc(kinds[0][1]) + '</small>' : '') + '</div>'
         : plannedHtml || '<div class="plan">—</div>';
