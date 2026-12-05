@@ -21,15 +21,20 @@ function jsonResponse(body, status, extra) {
   });
 }
 
-// 같은 id는 클라이언트가 보낸 쪽으로 덮어쓰는 union 병합.
-// 삭제는 전파되지 않는다(MVP 단계에서는 기록 삭제가 서버에 반영되지 않음).
+// 같은 id는 "더 최근에 수정된 쪽"이 이기는 union 병합.
+// 수정 시각(updated_at, 없으면 deleted_at)이 없는 옛 복사본은 가장 오래된 것으로 취급해,
+// 한 기기에서 지운 기록을 다른 기기의 묵은 복사본이 되살리지 못하게 한다.
+// 둘 다 시각이 없으면 기존처럼 보낸 쪽이 이긴다.
 function mergeById(existing, incoming, idField) {
+  const modifiedAt = (item) => Date.parse((item && (item.updated_at || item.deleted_at)) || '') || 0;
   const map = new Map();
   for (const item of Array.isArray(existing) ? existing : []) {
     if (item && item[idField]) map.set(item[idField], item);
   }
   for (const item of Array.isArray(incoming) ? incoming : []) {
-    if (item && item[idField]) map.set(item[idField], item);
+    if (!item || !item[idField]) continue;
+    const current = map.get(item[idField]);
+    if (!current || modifiedAt(item) >= modifiedAt(current)) map.set(item[idField], item);
   }
   return Array.from(map.values());
 }

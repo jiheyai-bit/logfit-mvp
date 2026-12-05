@@ -302,7 +302,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b32</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b33</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -596,7 +596,7 @@ button{font-family:inherit;cursor:pointer}
       if (normalized.duration_min !== null && (!Number.isFinite(normalized.duration_min) || normalized.duration_min < 0)) normalized.duration_min = null;
       if (!['meal', 'exercise', 'rest'].includes(normalized.type)) normalized.type = 'meal';
       // 계획 연결·사진 OCR 부가 정보는 저장 시 유실되지 않게 통과시킨다.
-      ['linked_schedule_id', 'body_part', 'distance_km', 'pace_sec_per_km', 'note', 'source', 'deleted', 'deleted_at'].forEach(function (field) {
+      ['linked_schedule_id', 'body_part', 'distance_km', 'pace_sec_per_km', 'note', 'source', 'deleted', 'deleted_at', 'updated_at'].forEach(function (field) {
         if (input[field] !== undefined && input[field] !== null) normalized[field] = input[field];
       });
       return normalized;
@@ -1094,6 +1094,7 @@ button{font-family:inherit;cursor:pointer}
       if (!schedule) return;
       schedule.status = status;
       schedule.linked_record_id = linkedRecordId;
+      schedule.updated_at = new Date().toISOString();
       try { localStorage.setItem(key, JSON.stringify(schedules)); } catch (error) {}
     }
 
@@ -1208,6 +1209,7 @@ button{font-family:inherit;cursor:pointer}
         if (!target) return false;
         target.deleted = true;
         target.deleted_at = new Date().toISOString();
+        target.updated_at = target.deleted_at; // 서버 병합에서 "더 최근 수정 승리" 판정에 쓰인다
         localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
         // 완료된 계획에서 나온 기록이면, 계획도 다시 '예정'으로 되돌려 상태를 맞춘다.
         if (target.linked_schedule_id) setLinkedScheduleStatus(target.linked_schedule_id, 'scheduled', null);
@@ -1222,6 +1224,7 @@ button{font-family:inherit;cursor:pointer}
         if (!target || !target.deleted) return false;
         target.deleted = false;
         delete target.deleted_at;
+        target.updated_at = new Date().toISOString();
         localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
         if (target.linked_schedule_id) setLinkedScheduleStatus(target.linked_schedule_id, 'completed', target.id);
         if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
@@ -1235,6 +1238,7 @@ button{font-family:inherit;cursor:pointer}
         var target = records.find(function (record) { return record && record.id === id; });
         if (!target) return false;
         target.duration_min = value || null;
+        target.updated_at = new Date().toISOString();
         localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
         if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
         if (typeof window !== 'undefined' && typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
@@ -1247,6 +1251,7 @@ button{font-family:inherit;cursor:pointer}
       savePlan: function (plan) {
         var schedule = createScheduleDraft(Object.assign({}, plan), { reminder_minutes_before: 30, timezone: LOGFIT_TIME_ZONE, expected_duration_min: plan.duration_min || null });
         schedule.status = 'scheduled';
+        schedule.updated_at = new Date().toISOString();
         // 시작 시각이 없는 계획("저녁"만 말한 경우)도 주간 탭에 그릴 수 있게 날짜·시간대 라벨을 보존한다.
         schedule.plan_date = plan.plan_date || (plan.planned_start_at ? String(plan.planned_start_at).slice(0, 10) : null);
         schedule.time_label = plan.time_label || null;
@@ -1264,6 +1269,7 @@ button{font-family:inherit;cursor:pointer}
         // 삭제된 기록은 중복 완료 판정에서 제외한다 (지운 뒤 다시 완료할 수 있게).
         var records = loadLogFitRecords().filter(function (record) { return record && !record.deleted; });
         var result = promoteScheduleCompletion(target, { status: 'completed' }, records);
+        result.schedule.updated_at = new Date().toISOString();
         saveLogFitSchedule(result.schedule);
         var created = result.records.filter(function (record) { return record.linked_schedule_id === scheduleId && !records.some(function (old) { return old.id === record.id; }); });
         if (created.length) saveConfirmedLogFitRecords(created);
@@ -1278,6 +1284,7 @@ button{font-family:inherit;cursor:pointer}
         var target = schedules.find(function (item) { return item && item.schedule_id === scheduleId; });
         if (!target) return false;
         target.status = 'skipped';
+        target.updated_at = new Date().toISOString();
         try { localStorage.setItem(key, JSON.stringify(schedules)); } catch (error) { return false; }
         if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
         return true;
@@ -1294,6 +1301,7 @@ button{font-family:inherit;cursor:pointer}
         });
         if (!target) return false;
         target.status = 'cancelled';
+        target.updated_at = new Date().toISOString();
         localStorage.setItem(key, JSON.stringify(existing));
         if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
         return true;
@@ -1918,6 +1926,7 @@ button{font-family:inherit;cursor:pointer}
     if (fromBridge) { try { ensureTodaySuggestion(s); } catch (e) {} }
   }
   var syncPulledOnce = false;
+  var lastSyncPullMs = 0;
   function renderFromLocal(statusPrefix) {
     var s;
     try { s = localState(); } catch (error) { s = { records: [], schedules: [], plans: [], events: [] }; }
@@ -1935,8 +1944,11 @@ button{font-family:inherit;cursor:pointer}
     // 동기화 토큰이 설정된 브라우저(폰·웹 모두)는 서버 동기화 데이터를 쓴다.
     // 브리지(127.0.0.1 개발 서버)는 토큰이 없는 개발 환경에서만 사용해, 웹과 앱이 같은 데이터를 보게 한다.
     if (syncConfigured()) {
-      if (!syncPulledOnce && typeof window.logfitSyncPull === 'function') {
+      // 다른 기기(웹↔앱)의 변경이 1분 안에 보이도록 주기적으로 다시 pull한다.
+      var nowMs = Date.now();
+      if (typeof window.logfitSyncPull === 'function' && (!syncPulledOnce || nowMs - lastSyncPullMs > 60000)) {
         syncPulledOnce = true;
+        lastSyncPullMs = nowMs;
         window.logfitSyncPull().then(function () { renderFromLocal('서버 동기화 모드'); });
         return;
       }
