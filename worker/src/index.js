@@ -66,6 +66,10 @@ async function eveningCheck(env) {
     return date === today;
   });
   if (!pending.length) return;
+  // 오늘 완료한 운동 기록이 이미 있으면 "했나요?" 푸시가 모순이므로 보내지 않는다
+  // (계획과 다른 운동을 했더라도, 이미 기록한 사람에게 확인 알림은 군더더기다).
+  const exercisedToday = state.records.some((r) => r && !r.deleted && r.type === 'exercise' && r.completion === 'completed' && r.record_date === today);
+  if (exercisedToday) return;
   const names = pending.map((s) => (s.activity_name || '운동') + (s.expected_duration_min ? ' ' + s.expected_duration_min + '분' : '')).join(', ');
   await sendPushToAll(env, {
     title: '🌙 오늘 운동 확인',

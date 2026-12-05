@@ -130,12 +130,13 @@ export async function handleAgentSuggest(body, env) {
   const recent = records
     .filter((r) => r && r.record_date && r.record_date >= cutoffDate && r.record_date <= today)
     .map((r) => r.record_date + ' ' + (r.type === 'meal' ? '식사 ' + (r.item || '') : (r.exercise_type || r.item || r.type)) + (r.duration_min ? ' ' + r.duration_min + '분' : ''));
+  // 아직 '예정'인 계획만 응원 대상 — 이미 완료했거나 '못 했어요'로 넘긴 계획을 하라고 권하지 않는다.
   const todayPlans = schedules
-    .filter((s) => s && s.status !== 'cancelled' && (String(s.planned_start_at || '').slice(0, 10) === today || s.plan_date === today))
+    .filter((s) => s && (s.status || 'scheduled') === 'scheduled' && (String(s.planned_start_at || '').slice(0, 10) === today || s.plan_date === today))
     .map((s) => (s.time_label || String(s.planned_start_at || '').slice(11, 16) || '시간 미정') + ' ' + (s.activity_name || '운동'));
   const avatar = LogFitAvatar.computeAvatarState(records, today);
   const weekStart = LogFitAvatar.weekStartOf(today);
-  const weekRunCount = records.filter((r) => r && r.type === 'exercise' && r.record_date && r.record_date >= weekStart && r.record_date <= today && /러닝|달리|조깅/.test(String(r.exercise_type || ''))).length;
+  const weekRunCount = records.filter((r) => r && r.type === 'exercise' && r.record_date && r.record_date >= weekStart && r.record_date <= today && /러닝|달리|조깅/.test(String(r.exercise_type || '') + ' ' + String(r.item || '') + ' ' + String(r.raw_text || ''))).length;
   const isMorning = body.context === 'morning';
 
   // 제안 응답 이력: 어제 응답(그대로/짧게/쉬기)을 오늘 제안의 "이유 한 줄"에 연결한다.

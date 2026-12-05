@@ -38,21 +38,26 @@ export async function generateWeeklyReport(env, today) {
   const weekRecords = records
     .filter((r) => r && r.record_date && r.record_date >= weekStart && r.record_date <= today && r.completion === 'completed')
     .map((r) => ({ date: r.record_date, type: r.type, name: r.exercise_type || r.item || '', duration_min: r.duration_min }));
+  // 시각 없는 계획(plan_date만 있는 경우)도 "계획 대비 실제"에 포함한다.
+  const planDateOf = (s) => (s && s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : (s && s.plan_date) || '');
   const weekPlans = schedules
-    .filter((s) => s && s.planned_start_at && String(s.planned_start_at).slice(0, 10) >= weekStart && String(s.planned_start_at).slice(0, 10) <= today && s.status !== 'cancelled')
-    .map((s) => ({ date: String(s.planned_start_at).slice(0, 10), name: s.activity_name, status: s.status }));
+    .filter((s) => { const d = planDateOf(s); return s && d && d >= weekStart && d <= today && s.status !== 'cancelled'; })
+    .map((s) => ({ date: planDateOf(s), name: s.activity_name, status: s.status }));
 
   // 코치 효과 지표: '짧게' 선택한 날과 그중 실제 완료한 날 (알림 클릭 ≠ 도움이 됐다 를 구분)
   let responses = [];
   try { responses = JSON.parse((await env.LOGFIT_KV.get('suggest.responses.v1')) || '[]'); } catch (error) { responses = []; }
   const weekResponses = (Array.isArray(responses) ? responses : []).filter((r) => r && r.date >= weekStart && r.date <= today);
   const shortDays = weekResponses.filter((r) => r.choice === 'short').map((r) => r.date);
+  const restDays = weekResponses.filter((r) => r.choice === 'rest').map((r) => r.date);
   const completedDates = new Set(weekRecords.filter((r) => r.type === 'exercise').map((r) => r.date));
   const coachMetrics = {
     short_chosen: shortDays.length,
     short_completed: shortDays.filter((d) => completedDates.has(d)).length,
     keep_chosen: weekResponses.filter((r) => r.choice === 'keep').length,
-    rest_chosen: weekResponses.filter((r) => r.choice === 'rest').length,
+    rest_chosen: restDays.length,
+    // 쉬겠다고 답하고도 실제로는 운동한 날 — 리포트가 그런 날을 "쉰 날"로 쓰지 않게 한다.
+    rest_but_exercised: restDays.filter((d) => completedDates.has(d)).length,
   };
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
@@ -79,7 +84,7 @@ export async function generateWeeklyReport(env, today) {
         week_records: weekRecords,
         week_plans: weekPlans,
         coach_metrics: coachMetrics,
-        coach_metrics_note: '짧게 선택(short_chosen) 중 실제 완료(short_completed)가 있으면, 시간이 부족한 날 짧게라도 운동하도록 코치가 도운 것이니 한 문장으로 짚어줘.',
+        coach_metrics_note: '짧게 선택(short_chosen) 중 실제 완료(short_completed)가 있으면, 시간이 부족한 날 짧게라도 운동하도록 코치가 도운 것이니 한 문장으로 짚어줘. rest_but_exercised는 쉬겠다고 답하고도 실제로 운동한 날 수다 — 그런 날은 쉰 날이 아니라 운동한 날이며, week_records의 실제 기록이 항상 응답보다 사실이다.',
       }),
     }],
   });
