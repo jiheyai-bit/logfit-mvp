@@ -147,6 +147,19 @@ export async function handleAgentSuggest(body, env) {
   const yesterdayResponse = responseLog.find((r) => r && r.date === yesterdayDate);
   const recentResponses = responseLog.filter((r) => r && r.date >= cutoffDate && r.date < today).map((r) => r.date + ' ' + (choiceLabel[r.choice] || r.choice));
 
+  // 3단계: 반복 패턴 감지 — 최근 14일에 '짧게'를 3회 이상 골랐고 프로필에 아직 없으면,
+  // 짧은 버전을 기본으로 저장할지 앱에서 한 번 묻는다 (결정은 사용자 확인 후 프로필에 저장).
+  const twoWeeksAgo = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 14); return d.toISOString().slice(0, 10); })();
+  const shortCount = responseLog.filter((r) => r && r.choice === 'short' && r.date >= twoWeeksAgo && r.date <= today).length;
+  const patternHint = shortCount >= 3 && !/짧은 (버전|운동)[^/]*선호/.test(profile)
+    ? {
+        type: 'short_preference',
+        count: shortCount,
+        question: '최근 2주 동안 "짧게"를 ' + shortCount + '번 고르셨어요. 앞으로 짧은 버전(30분 이내)을 기본으로 제안해 드릴까요?',
+        profile_line: '짧은 버전(30분 이내) 운동을 선호',
+      }
+    : null;
+
   const client = makeClient(env);
   const response = await client.messages.parse({
     model: MODEL,
@@ -165,6 +178,7 @@ export async function handleAgentSuggest(body, env) {
       '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
       hasConstraint ? '- 오늘 사용자 제약: 운동 가능 시간이 ' + constraintMin + '분뿐이다. duration_min은 반드시 ' + constraintMin + '분 이하로, 그 시간 안에 효과적인 운동을 제안한다. reason_line에 이 제약을 반영한다.' : '',
       '- yesterday_response가 있으면 reason_line에 자연스럽게 연결한다(예: 어제 쉬었으면 가볍게 다시 시작, 어제 짧게 했으면 칭찬과 함께 오늘 분량 제안).',
+      '- 사용자 루틴에 "짧은 버전 선호"가 있으면 duration_min을 30분 이하로 제안한다.',
       profile ? '- 사용자 평소 루틴: ' + profile : '',
     ].filter(Boolean).join('\n'),
     messages: [{
@@ -184,7 +198,7 @@ export async function handleAgentSuggest(body, env) {
 
   const parsed = response.parsed_output;
   if (!parsed) return { status: 502, body: { error: 'suggest_failed' } };
-  const suggestion = Object.assign({}, parsed, { date: today, weather, generated_at: new Date().toISOString(), constraint_min: hasConstraint ? constraintMin : null });
+  const suggestion = Object.assign({}, parsed, { date: today, weather, generated_at: new Date().toISOString(), constraint_min: hasConstraint ? constraintMin : null, pattern_hint: patternHint });
   try { await env.LOGFIT_KV.put(cacheKey, JSON.stringify(suggestion), { expirationTtl: 172800 }); } catch (error) {}
   return { status: 200, body: { suggestion } };
 }

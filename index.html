@@ -253,6 +253,7 @@ button{font-family:inherit;cursor:pointer}
 .next .ai-suggest .constraint-form[hidden]{display:none}
 .next .ai-suggest .constraint-form input{width:72px;height:32px;border-radius:8px;border:1px solid #3B82F6;background:#1E293B;color:#F8FAFC;padding:0 8px;font-size:13px}
 .next .ai-suggest .constraint-form button{height:32px;border-radius:8px;border:none;background:#2563EB;color:#fff;font-size:12px;padding:0 10px;cursor:pointer}
+.next .ai-suggest .suggest-pattern{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:8px;border-top:1px dashed #334155;font-size:12px;color:#DBEAFE}
 .next .ai-suggest .eyebrow{color:#93C5FD;font-size:11px;font-weight:700;letter-spacing:.04em}
 .next .ai-suggest strong{font-size:16px;color:#fff;line-height:1.4}
 .next .ai-suggest .next-actions{margin-top:4px}
@@ -302,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b33</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b34</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2269,6 +2270,39 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
           short: '✅ 짧은 버전(' + shortMinutes(s.duration_min) + '분)으로 등록했어요',
           rest: '😴 오늘은 쉬기로 했어요 · 내일 다시 제안할게요'
         };
+        // 3단계: 반복 패턴 질문 — 서버가 감지한 패턴을 사용자가 확인하면 운동 프로필에 저장한다.
+        var PATTERN_KEY = 'logfit.pattern.resp.v1';
+        function patternResp(type) {
+          try { var v = JSON.parse(localStorage.getItem(PATTERN_KEY) || 'null'); return v && v.type === type ? v.resp : null; } catch (error) { return null; }
+        }
+        function patternHtml(s) {
+          var h = s.pattern_hint;
+          if (!h || !h.question || patternResp(h.type)) return '';
+          return '<div class="suggest-pattern"><span>🔁 ' + esc(h.question) + '</span>'
+            + '<div class="suggest-actions"><button type="button" class="btn-ghost" data-pattern-resp="accepted">네, 그렇게 해주세요</button>'
+            + '<button type="button" class="btn-ghost small" data-pattern-resp="dismissed">아니요, 지금처럼</button></div></div>';
+        }
+        function bindPattern(s) {
+          var h = s.pattern_hint;
+          if (!h) return;
+          box.querySelectorAll('[data-pattern-resp]').forEach(function (btn) {
+            btn.onclick = function () {
+              var resp = btn.dataset.patternResp;
+              try { localStorage.setItem(PATTERN_KEY, JSON.stringify({ type: h.type, resp: resp, at: new Date().toISOString() })); } catch (error) {}
+              if (resp === 'accepted' && h.profile_line) {
+                try {
+                  var current = loadProfile();
+                  if (current.indexOf(h.profile_line) < 0) localStorage.setItem(PROFILE_KEY, (current ? current + ' / ' : '') + h.profile_line);
+                  var profileInput = document.getElementById('logfit-profile-input');
+                  if (profileInput) profileInput.value = loadProfile();
+                  if (typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
+                } catch (error) {}
+              }
+              var host = box.querySelector('.suggest-pattern');
+              if (host) host.innerHTML = resp === 'accepted' ? '<span class="suggest-done">✅ 운동 프로필에 저장했어요 · 내일 제안부터 반영돼요</span>' : '<span class="suggest-done">알겠어요, 지금처럼 제안할게요</span>';
+            };
+          });
+        }
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
@@ -2282,8 +2316,10 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
                 + '<button type="button" class="btn-ghost" data-suggest-choice="short">짧게 ' + shortMinutes(s.duration_min) + '분</button>'
                 + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>'
             + (answered ? '' : '<div class="suggest-constraint"><button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
-              + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>');
+              + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>')
+            + patternHtml(s);
           box.hidden = false;
+          bindPattern(s);
           var toggle = box.querySelector('[data-suggest-constraint-toggle]');
           if (toggle) toggle.onclick = function () {
             var form = box.querySelector('.constraint-form');
