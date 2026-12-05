@@ -36,7 +36,8 @@
   }
 
   function computeAvatarState(records, today) {
-    var list = Array.isArray(records) ? records.filter(isCompletedExercise) : [];
+    // 소프트 삭제된 기록(deleted)은 모든 집계에서 제외한다.
+    var list = Array.isArray(records) ? records.filter(function (record) { return record && !record.deleted && isCompletedExercise(record); }) : [];
     var weeks = {}; // weekStart -> { days: Set 대용 객체, minutes }
     var totalMinutes = 0;
     list.forEach(function (record) {

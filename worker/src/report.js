@@ -29,7 +29,7 @@ async function sendTelegram(env, text) {
 export async function generateWeeklyReport(env, today) {
   const raw = await env.LOGFIT_KV.get('state.v1');
   const state = raw ? JSON.parse(raw) : {};
-  const records = Array.isArray(state.records) ? state.records : [];
+  const records = (Array.isArray(state.records) ? state.records : []).filter((r) => r && !r.deleted);
   const schedules = Array.isArray(state.schedules) ? state.schedules : [];
   const profile = typeof state.profile === 'string' ? state.profile : '';
 

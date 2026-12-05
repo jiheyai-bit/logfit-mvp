@@ -116,7 +116,7 @@ export async function handleAgentSuggest(body, env) {
 
   const raw = await env.LOGFIT_KV.get('state.v1');
   const state = raw ? JSON.parse(raw) : {};
-  const records = Array.isArray(state.records) ? state.records : [];
+  const records = (Array.isArray(state.records) ? state.records : []).filter((r) => r && !r.deleted);
   const schedules = Array.isArray(state.schedules) ? state.schedules : [];
   const profile = String(body.profile || state.profile || '').slice(0, 500);
 
@@ -208,7 +208,7 @@ export async function handleAgentCoach(body, env) {
     run: async () => {
       const raw = await env.LOGFIT_KV.get('state.v1');
       const state = raw ? JSON.parse(raw) : { records: [] };
-      const records = Array.isArray(state.records) ? state.records : [];
+      const records = (Array.isArray(state.records) ? state.records : []).filter((r) => r && !r.deleted);
       const avatar = LogFitAvatar.computeAvatarState(records, today);
       const cutoff = new Date(today + 'T00:00:00Z');
       cutoff.setUTCDate(cutoff.getUTCDate() - 14);

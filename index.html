@@ -189,6 +189,17 @@ button{font-family:inherit;cursor:pointer}
 .today-chip{display:inline-flex;align-items:center;gap:6px;background:#F3F4F6;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700}
 .today-chip .src{font-weight:400;color:var(--muted);font-size:11px}
 .today-chip.plan-chip{background:#fff;border:1.5px dashed #9CA3AF}
+.today-chip .chip-del{width:22px;height:22px;border:0;border-radius:999px;background:#E5E7EB;color:#6B7280;font-size:11px;font-weight:700;padding:0}
+.today-chip .chip-del.danger{width:auto;padding:0 8px;background:#DC2626;color:#fff}
+/* 기록 관리 (기록 탭) */
+.record-manage{display:flex;flex-direction:column;gap:8px}
+.manage-row{display:flex;align-items:center;gap:8px;background:#F9FAFB;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px}
+.manage-row .d{color:var(--muted);font-size:11px;flex:0 0 40px}
+.manage-row .n{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.manage-row input.m{width:56px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font:inherit;text-align:right}
+.manage-row .u{color:var(--muted);font-size:11px}
+.manage-row .row-del{height:34px;padding:0 10px;border:1px solid #FCA5A5;border-radius:8px;background:#fff;color:#B91C1C;font-weight:700;font-size:12px;white-space:nowrap}
+.manage-row .row-del.danger{background:#DC2626;color:#fff;border-color:#DC2626}
 .today-chip .plan-complete{height:30px;padding:0 12px;border:0;border-radius:999px;background:#16A34A;color:#fff;font-weight:700;font-size:12px}
 .cal-windows{display:flex;flex-direction:column;gap:8px}
 .cal-slot{display:flex;justify-content:space-between;align-items:center;background:#F3F4F6;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
@@ -273,7 +284,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b22</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b23</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -358,6 +369,10 @@ button{font-family:inherit;cursor:pointer}
           <div><h2>오늘의 판단 로그</h2><p class="sub">입력 → 결정 → 근거. 코치가 왜 그렇게 했는지 남깁니다.</p></div>
         </div>
         <div data-logfit="decision-log"><div class="empty">판단 로그를 불러오는 중이에요.</div></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>기록 관리</h2><p class="sub">최근 기록 수정·삭제 · 삭제하면 모든 기기에서 사라져요</p></div></div>
+        <div class="record-manage" data-logfit="record-manage"><div class="empty">기록이 없어요.</div></div>
       </section>
     </section>
 
@@ -1150,7 +1165,31 @@ button{font-family:inherit;cursor:pointer}
 
     // AI 파싱 등 다른 스크립트에서 로컬 저장을 쓸 수 있게 공개
     if (typeof globalThis !== 'undefined') globalThis.LogFitRecords = {
-      saveConfirmed: function (records) { var saved = saveConfirmedLogFitRecords(records); renderLogFitDashboard(saved); return saved; }
+      saveConfirmed: function (records) { var saved = saveConfirmedLogFitRecords(records); renderLogFitDashboard(saved); return saved; },
+      // 소프트 삭제: 기록을 지우지 않고 deleted 표시만 한다(동기화 병합에서 삭제가 전파되도록).
+      remove: function (id) {
+        var records = loadLogFitRecords();
+        var target = records.find(function (record) { return record && record.id === id; });
+        if (!target) return false;
+        target.deleted = true;
+        target.deleted_at = new Date().toISOString();
+        localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
+        if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
+        if (typeof window !== 'undefined' && typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
+        return true;
+      },
+      updateDuration: function (id, minutes) {
+        var value = Number(minutes);
+        if (!Number.isFinite(value) || value < 0) return false;
+        var records = loadLogFitRecords();
+        var target = records.find(function (record) { return record && record.id === id; });
+        if (!target) return false;
+        target.duration_min = value || null;
+        localStorage.setItem(LOGFIT_STORAGE_KEY, JSON.stringify(records));
+        if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
+        if (typeof window !== 'undefined' && typeof window.logfitAvatarRefresh === 'function') window.logfitAvatarRefresh();
+        return true;
+      }
     };
 
     // 계획도 브리지 없이 로컬(localStorage)로 저장·취소할 수 있게 공개. 저장 시 서버 동기화가 함께 걸린다.
@@ -1205,7 +1244,7 @@ button{font-family:inherit;cursor:pointer}
     }
 
     function renderLogFitDashboard(records, date) {
-      var list = Array.isArray(records) ? records : loadLogFitRecords();
+      var list = (Array.isArray(records) ? records : loadLogFitRecords()).filter(function (record) { return record && !record.deleted; });
       var today = date || getKstDate();
       var todaySummary = summarizeLogFitDay(list, today);
       var weekStart = addKstDays(today, -6);
@@ -1486,7 +1525,7 @@ button{font-family:inherit;cursor:pointer}
     host.innerHTML = planHtml + (list.length ? list.map(function (record) {
       var name = record.type === 'meal' ? (record.meal_period ? record.meal_period + ' ' : '') + (record.item || '식사') : record.type === 'rest' ? '휴식' : (record.exercise_type || record.activity_name || record.item || '운동');
       var minutes = Number(record.duration_min);
-      return '<div class="today-chip">' + emoji(record.exercise_type || record.activity_name || record.item, record.type) + ' ' + esc(name) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<span class="src">' + sourceLabel(record) + '</span></div>';
+      return '<div class="today-chip">' + emoji(record.exercise_type || record.activity_name || record.item, record.type) + ' ' + esc(name) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<span class="src">' + sourceLabel(record) + '</span>' + (record.id ? '<button type="button" class="chip-del" data-del-record="' + esc(record.id) + '" aria-label="기록 삭제">✕</button>' : '') + '</div>';
     }).join('') : (planHtml ? '' : '<div class="empty">오늘 저장된 기록이 없어요.</div>'));
     host.querySelectorAll('[data-complete-plan]').forEach(function (btn) {
       btn.onclick = function () {
@@ -1495,6 +1534,48 @@ button{font-family:inherit;cursor:pointer}
         if (done) load();
       };
     });
+    host.querySelectorAll('[data-del-record]').forEach(bindRecordDelete);
+  }
+  // 삭제 버튼 공통: 실수 방지를 위해 두 번 눌러야 지워진다 (2.5초 내).
+  function bindRecordDelete(btn) {
+    btn.onclick = function () {
+      if (btn.dataset.confirm !== '1') {
+        btn.dataset.confirm = '1';
+        btn.dataset.prev = btn.textContent;
+        btn.textContent = '한번 더 누르면 삭제';
+        btn.classList.add('danger');
+        setTimeout(function () { btn.dataset.confirm = ''; btn.textContent = btn.dataset.prev || '✕'; btn.classList.remove('danger'); }, 2500);
+        return;
+      }
+      if (window.LogFitRecords && typeof window.LogFitRecords.remove === 'function' && window.LogFitRecords.remove(btn.dataset.delRecord)) load();
+    };
+  }
+  function renderRecordManage(state) {
+    var host = document.querySelector('[data-logfit="record-manage"]');
+    if (!host) return;
+    // 분 수정 입력 중에는 주기 재렌더링이 입력을 지우지 않게 건너뛴다.
+    if (host.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    var list = (state.records || []).slice().sort(function (a, b) {
+      return String(b.record_date || '').localeCompare(String(a.record_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    }).slice(0, 30);
+    if (!list.length) { host.innerHTML = '<div class="empty">기록이 없어요.</div>'; return; }
+    host.innerHTML = list.map(function (r) {
+      var name = r.type === 'meal' ? (r.meal_period ? r.meal_period + ' ' : '') + (r.item || '식사') : r.type === 'rest' ? '휴식' : (r.exercise_type || r.activity_name || r.item || '운동');
+      return '<div class="manage-row" data-record-id="' + esc(r.id || '') + '"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(name) + '</span>'
+        + (r.type === 'exercise' ? '<input class="m" type="number" min="0" inputmode="numeric" value="' + (r.duration_min == null ? '' : r.duration_min) + '" aria-label="운동 시간(분)"><span class="u">분</span>' : '')
+        + '<button type="button" class="row-del" data-del-record="' + esc(r.id || '') + '">삭제</button></div>';
+    }).join('');
+    host.querySelectorAll('.manage-row input.m').forEach(function (input) {
+      input.onchange = function () {
+        var row = input.closest('.manage-row');
+        if (!row || !window.LogFitRecords || typeof window.LogFitRecords.updateDuration !== 'function') return;
+        if (window.LogFitRecords.updateDuration(row.dataset.recordId, input.value)) {
+          input.style.background = '#DCFCE7';
+          setTimeout(function () { input.style.background = ''; input.blur(); load(); }, 600);
+        }
+      };
+    });
+    host.querySelectorAll('[data-del-record]').forEach(bindRecordDelete);
   }
   function renderCalendarWindows() {
     var status = document.querySelector('[data-logfit="calendar-status"]');
@@ -1740,7 +1821,9 @@ button{font-family:inherit;cursor:pointer}
     return { records: records, schedules: schedules, plans: [{ items: items }], events: [] };
   }
   function renderAll(s, fromBridge) {
-    [renderStatus, renderAsk, renderLogs, renderNext, renderTodayRecords, renderWeek, renderBalance, renderSuggestions, renderMemory, renderBodyStats].forEach(function (fn) {
+    // 소프트 삭제된 기록은 화면·집계 전체에서 숨긴다 (저장소·동기화에는 남는다).
+    s = Object.assign({}, s, { records: (s.records || []).filter(function (r) { return !(r && r.deleted); }) });
+    [renderStatus, renderAsk, renderLogs, renderNext, renderTodayRecords, renderWeek, renderBalance, renderSuggestions, renderMemory, renderBodyStats, renderRecordManage].forEach(function (fn) {
       try { fn(s); } catch (e) {}
     });
     if (fromBridge) { try { ensureTodaySuggestion(s); } catch (e) {} }
