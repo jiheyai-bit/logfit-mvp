@@ -246,6 +246,13 @@ button{font-family:inherit;cursor:pointer}
 .next .ai-suggest{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;font-size:13px;color:#DBEAFE;line-height:1.55}
 .next .ai-suggest .suggest-actions{display:flex;flex-wrap:wrap;gap:8px}
 .next .ai-suggest .suggest-actions button{flex:1 1 auto;min-width:96px}
+.next .ai-suggest .suggest-reason{font-size:12px;color:#BFDBFE;font-style:italic}
+.next .ai-suggest .suggest-constraint{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.next .ai-suggest .constraint-toggle{background:none;border:none;color:#93C5FD;font-size:12px;padding:0;cursor:pointer;text-decoration:underline}
+.next .ai-suggest .constraint-form{display:flex;gap:6px;align-items:center}
+.next .ai-suggest .constraint-form[hidden]{display:none}
+.next .ai-suggest .constraint-form input{width:72px;height:32px;border-radius:8px;border:1px solid #3B82F6;background:#1E293B;color:#F8FAFC;padding:0 8px;font-size:13px}
+.next .ai-suggest .constraint-form button{height:32px;border-radius:8px;border:none;background:#2563EB;color:#fff;font-size:12px;padding:0 10px;cursor:pointer}
 .next .ai-suggest .eyebrow{color:#93C5FD;font-size:11px;font-weight:700;letter-spacing:.04em}
 .next .ai-suggest strong{font-size:16px;color:#fff;line-height:1.4}
 .next .ai-suggest .next-actions{margin-top:4px}
@@ -295,7 +302,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b31</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b32</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2228,10 +2235,16 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     if (!box || typeof window.logfitAgentFetch !== 'function') return;
     var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); };
     var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
-    window.logfitAgentFetch('/api/agent/suggest', { today: today, profile: loadProfile() })
-      .then(function (result) {
-        var s = result && result.suggestion;
-        if (!s || !s.headline) return;
+    // body에 constraint_min을 넣으면 서버가 그 시간에 맞는 제안을 새로 만든다 (2단계: 당일 제약).
+    function fetchSuggest(extra) {
+      return window.logfitAgentFetch('/api/agent/suggest', Object.assign({ today: today, profile: loadProfile() }, extra || {}))
+        .then(function (result) {
+          var s = result && result.suggestion;
+          if (s && s.headline) render(s);
+        });
+    }
+    fetchSuggest().catch(function () {});
+    function render(s) {
         var w = s.weather;
         var weatherLine = w && w.temp_max_c != null
           ? Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ' · 강수 ' + w.precipitation_probability_pct + '%' : '')
@@ -2247,15 +2260,31 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
-          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + '</div>'
+          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
             + '<strong>' + esc(s.headline) + '</strong>'
             + '<span>' + esc(s.detail) + '</span>'
+            + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')
             + '<div class="next-actions suggest-actions">' + (answered && doneLabel[answered]
               ? '<span class="suggest-done">' + doneLabel[answered] + '</span>'
               : '<button type="button" class="btn-primary" data-suggest-choice="keep">그대로 할게요</button>'
                 + '<button type="button" class="btn-ghost" data-suggest-choice="short">짧게 ' + shortMinutes(s.duration_min) + '분</button>'
-                + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>';
+                + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>'
+            + (answered ? '' : '<div class="suggest-constraint"><button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
+              + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>');
           box.hidden = false;
+          var toggle = box.querySelector('[data-suggest-constraint-toggle]');
+          if (toggle) toggle.onclick = function () {
+            var form = box.querySelector('.constraint-form');
+            if (form) { form.hidden = !form.hidden; if (!form.hidden) { var inp = form.querySelector('input'); if (inp) inp.focus(); } }
+          };
+          var apply = box.querySelector('[data-suggest-constraint-apply]');
+          if (apply) apply.onclick = function () {
+            var input = box.querySelector('[data-suggest-constraint-min]');
+            var minutes = input ? Number(input.value) : NaN;
+            if (!Number.isFinite(minutes) || minutes < 10 || minutes > 180) { if (input) { input.value = ''; input.placeholder = '10~180'; input.focus(); } return; }
+            apply.disabled = true; apply.textContent = '다시 제안 중…';
+            fetchSuggest({ constraint_min: minutes }).catch(function () { apply.disabled = false; apply.textContent = '이 시간으로 다시 제안'; });
+          };
           box.querySelectorAll('[data-suggest-choice]').forEach(function (btn) {
             btn.onclick = function () {
               var choice = btn.dataset.suggestChoice;
@@ -2281,8 +2310,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
           });
         }
         paint();
-      })
-      .catch(function () {});
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSuggest);
   else initSuggest();

@@ -99,12 +99,16 @@ const SuggestSchema = z.object({
   activity: z.string().describe('제안 운동 이름(예: 요가, 상체 근력운동, 러닝). 근력 운동이면 이름에 "근력"을 포함'),
   duration_min: z.number().describe('제안 운동 시간(분)'),
   time_label: z.enum(['아침', '점심', '저녁']).describe('추천 시간대'),
+  reason_line: z.string().describe('오늘 제안이 이렇게 나온 가장 큰 이유 한 줄(어제 응답, 최근 패턴, 날씨, 오늘 제약 중 하나). 예: "어제 짧게를 선택하셔서 오늘은 부담을 낮췄어요". 특별한 맥락이 없으면 날씨나 주간 목표를 근거로 쓴다'),
 });
 
 export async function handleAgentSuggest(body, env) {
   const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
   const cacheKey = 'suggest.v2.' + today;
-  if (!body.force) {
+  // 당일 제약(예: "오늘은 20분만 가능") — 있으면 캐시를 건너뛰고 새로 생성한다.
+  const constraintMin = Number(body.constraint_min);
+  const hasConstraint = Number.isFinite(constraintMin) && constraintMin >= 10 && constraintMin <= 180;
+  if (!body.force && !hasConstraint) {
     try {
       const cached = await env.LOGFIT_KV.get(cacheKey);
       if (cached) return { status: 200, body: { suggestion: JSON.parse(cached), cached: true } };
@@ -134,6 +138,15 @@ export async function handleAgentSuggest(body, env) {
   const weekRunCount = records.filter((r) => r && r.type === 'exercise' && r.record_date && r.record_date >= weekStart && r.record_date <= today && /러닝|달리|조깅/.test(String(r.exercise_type || ''))).length;
   const isMorning = body.context === 'morning';
 
+  // 제안 응답 이력: 어제 응답(그대로/짧게/쉬기)을 오늘 제안의 "이유 한 줄"에 연결한다.
+  let responseLog = [];
+  try { responseLog = JSON.parse((await env.LOGFIT_KV.get('suggest.responses.v1')) || '[]'); } catch (error) { responseLog = []; }
+  if (!Array.isArray(responseLog)) responseLog = [];
+  const yesterdayDate = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  const choiceLabel = { keep: '그대로 할게요', short: '짧게 할게요', rest: '오늘은 쉴래요' };
+  const yesterdayResponse = responseLog.find((r) => r && r.date === yesterdayDate);
+  const recentResponses = responseLog.filter((r) => r && r.date >= cutoffDate && r.date < today).map((r) => r.date + ' ' + (choiceLabel[r.choice] || r.choice));
+
   const client = makeClient(env);
   const response = await client.messages.parse({
     model: MODEL,
@@ -150,6 +163,8 @@ export async function handleAgentSuggest(body, env) {
       '  2) 바람이 강하지 않고(최대풍속 25km/h 미만) 기온이 영하 2℃ 이상이면 야외 아침 달리기 30분을 제안하기 좋은 날씨다.',
       '  3) 아침 달리기는 주 2회를 목표로 한다. 이번 주 러닝 횟수가 2회 미만이고 날씨가 2)를 만족하면 아침 달리기 30분을 우선 제안한다. 이미 2회를 채웠으면 요가나 근력운동을 제안한다.',
       '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
+      hasConstraint ? '- 오늘 사용자 제약: 운동 가능 시간이 ' + constraintMin + '분뿐이다. duration_min은 반드시 ' + constraintMin + '분 이하로, 그 시간 안에 효과적인 운동을 제안한다. reason_line에 이 제약을 반영한다.' : '',
+      '- yesterday_response가 있으면 reason_line에 자연스럽게 연결한다(예: 어제 쉬었으면 가볍게 다시 시작, 어제 짧게 했으면 칭찬과 함께 오늘 분량 제안).',
       profile ? '- 사용자 평소 루틴: ' + profile : '',
     ].filter(Boolean).join('\n'),
     messages: [{
@@ -160,13 +175,16 @@ export async function handleAgentSuggest(body, env) {
         today_plans: todayPlans,
         this_week_run_count: weekRunCount,
         week_progress: { level: avatar.level, stage: avatar.stageName, this_week: avatar.thisWeek, streak_weeks: avatar.streakWeeks },
+        yesterday_response: yesterdayResponse ? (choiceLabel[yesterdayResponse.choice] || yesterdayResponse.choice) : null,
+        recent_responses: recentResponses.slice(-7),
+        today_constraint_min: hasConstraint ? constraintMin : null,
       }) + '\n위 데이터를 바탕으로 오늘 운동 제안을 만들어줘.',
     }],
   });
 
   const parsed = response.parsed_output;
   if (!parsed) return { status: 502, body: { error: 'suggest_failed' } };
-  const suggestion = Object.assign({}, parsed, { date: today, weather, generated_at: new Date().toISOString() });
+  const suggestion = Object.assign({}, parsed, { date: today, weather, generated_at: new Date().toISOString(), constraint_min: hasConstraint ? constraintMin : null });
   try { await env.LOGFIT_KV.put(cacheKey, JSON.stringify(suggestion), { expirationTtl: 172800 }); } catch (error) {}
   return { status: 200, body: { suggestion } };
 }
