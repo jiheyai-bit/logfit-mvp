@@ -129,7 +129,7 @@ button{font-family:inherit;cursor:pointer}
 .day{display:flex;flex-direction:column;gap:8px}
 .day .name{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
 .day .plan,.day .act{border-radius:12px;padding:10px 6px;font-size:12px;font-weight:700;text-align:center;display:flex;align-items:center;justify-content:center}
-.day .plan{background:#F3F4F6;color:#374151;min-height:40px}
+.day .plan{background:#F3F4F6;color:#374151;min-height:54px}
 .day .plan.future{background:var(--blue-soft)}
 .day .plan.multi{flex-direction:column;gap:2px;line-height:1.1}
 .day .plan.multi .multi-top{display:inline-flex;align-items:center;gap:3px;font-size:15px}
@@ -229,8 +229,8 @@ button{font-family:inherit;cursor:pointer}
 .next .stat .v small{color:#BFDBFE}
 .next .note{color:#93C5FD}
 .legend i.dashed{background:#fff;border:1.5px dashed #9CA3AF}
-.day .plan.unplanned{background:#fff;border:1.5px dashed #9CA3AF;color:#374151;font-size:15px;gap:2px}
-.day .plan.unplanned small{font-size:11px;font-weight:700}
+.day .plan.unplanned{background:#fff;border:1.5px dashed #9CA3AF;color:#374151;font-size:15px;flex-direction:column;gap:2px;line-height:1.1}
+.day .plan.unplanned small{font-size:9px;font-weight:700;overflow-wrap:anywhere}
 .reply-list{border-top:1px solid var(--line)}
 .next-lines .asof{display:block;margin-top:4px;font-size:11px;color:#93C5FD}
 .title-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
@@ -292,7 +292,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b26</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b27</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
