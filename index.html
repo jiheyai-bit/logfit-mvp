@@ -295,7 +295,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b29</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b30</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1347,6 +1347,12 @@ button{font-family:inherit;cursor:pointer}
 (function () {
   'use strict';
   var bridge = 'http://127.0.0.1:8787';
+  // 서버 동기화 모드(토큰 설정)에서는 저장을 브리지로 보내지 않는다. 즉시 실패시켜
+  // 각 호출부의 catch 폴백(localStorage 저장 → 서버 동기화)이 타게 한다.
+  var bridgeSave = function (path, payload) {
+    if (window.logfitSyncReady && window.logfitSyncReady()) return Promise.reject(new Error('sync_mode'));
+    return fetch(bridge + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+  };
   var emoji = function (activity, type) {
     if (type === 'meal') return '🍚'; if (type === 'rest') return '😴';
     if (/러닝|조깅|달리|유산소|running|jogging|\brun\b/i.test(String(activity || ''))) return '🏃‍♀️';
@@ -1402,7 +1408,7 @@ button{font-family:inherit;cursor:pointer}
           button.onclick = function () {
             var option = suggestion.options[Number(button.getAttribute('data-suggestion-index'))];
             var plan = { plan_date: option.date, activity_name: option.activity, time_label: option.time, planned_start_at: option.date + 'T' + option.time + ':00+09:00', duration_min: option.duration_min, raw_text: input.value };
-            fetch(bridge + '/api/dashboard-plans', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: input.value, plan: plan }) })
+            bridgeSave('/api/dashboard-plans', { text: input.value, plan: plan })
               .then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); })
               .then(function (saved) { if (saved.error) throw new Error(saved.error); input.value = ''; box.innerHTML = '<span class="chip">계획 저장 완료</span><span>' + esc(option.date + ' ' + option.activity + ' 계획을 등록했어요.') + '</span>'; load(); })
               .catch(function () { if (window.LogFitSchedules) { window.LogFitSchedules.savePlan(plan); input.value = ''; box.innerHTML = '<span class="chip">계획 저장 완료</span><span>' + esc(option.date + ' ' + option.activity + ' 계획을 등록했어요.') + '</span>'; load(); return; } box.innerHTML += '<span class="save-note">계획을 저장하지 못했어요.</span>'; });
@@ -1417,7 +1423,7 @@ button{font-family:inherit;cursor:pointer}
     if (change.intent !== 'plan_change' || !change.plan_date) { box.innerHTML = '<span class="chip">코치 판별: 계획 변경</span><span>제외할 운동과 날짜를 확인할 수 없어요.</span>'; return; }
     box.innerHTML = '<span class="chip">코치 판별: 계획 변경</span><span>' + esc(dateLabel(change.plan_date) + ' ' + change.activity_name + ' 계획을 제외합니다.') + '</span><button type="button" class="save">확인하고 제외</button>';
     box.querySelector('.save').onclick = function () {
-      fetch(bridge + '/api/dashboard-plan-changes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: input.value, change: change }) })
+      bridgeSave('/api/dashboard-plan-changes', { text: input.value, change: change })
         .then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); })
         .then(function (r) { if (r.error) throw new Error(r.error); if (!r.removed) { note('해당 날짜의 예정된 ' + change.activity_name + ' 계획을 찾지 못했어요.'); return; } input.value = ''; box.style.display = 'none'; load(); })
         .catch(function () { if (window.LogFitSchedules) { if (window.LogFitSchedules.cancelPlan(change)) { input.value = ''; box.style.display = 'none'; load(); } else { note('해당 날짜의 예정된 ' + change.activity_name + ' 계획을 찾지 못했어요.'); } return; } note('계획을 제외하지 못했어요. LogFit 연결을 확인해 주세요.'); });
@@ -1433,7 +1439,7 @@ button{font-family:inherit;cursor:pointer}
       var summary = Object.keys(grouped).map(function (activity) { return activity + ' · ' + grouped[activity].join(', '); }).join(' | ');
       box.innerHTML = '<span class="chip">코치 판별: 주간 계획 ' + weekly.plans.length + '건</span><span>' + esc(summary) + '</span><button type="button" class="save">8건 계획 등록</button>';
       box.querySelector('.save').onclick = function () {
-        fetch(bridge + '/api/dashboard-plans', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: input.value, week_start: weekly.week_start, plans: weekly.plans }) })
+        bridgeSave('/api/dashboard-plans', { text: input.value, week_start: weekly.week_start, plans: weekly.plans })
           .then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); })
           .then(function (r) { if (r.error) throw new Error(r.error); input.value = ''; box.style.display = 'none'; load(); })
           .catch(function () { if (window.LogFitSchedules) { weekly.plans.forEach(function (item) { window.LogFitSchedules.savePlan(item); }); input.value = ''; box.style.display = 'none'; load(); return; } note('주간 계획을 저장하지 못했어요. LogFit 연결을 확인해 주세요.'); });
@@ -1445,14 +1451,14 @@ button{font-family:inherit;cursor:pointer}
     var what = plan.activity_name + (plan.distance_km ? ' ' + plan.distance_km + 'km' : '') + (plan.duration_min ? ' ' + plan.duration_min + '분' : '');
     box.innerHTML = '<span class="chip">코치 판별: 계획</span><span>' + emoji(plan.activity_name) + ' ' + esc(what) + '</span><span class="sep">|</span><span>' + esc(when) + '</span><button type="button" class="save">계획 등록</button>';
     box.querySelector('.save').onclick = function () {
-      fetch(bridge + '/api/dashboard-plans', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: input.value, plan: plan }) })
+      bridgeSave('/api/dashboard-plans', { text: input.value, plan: plan })
         .then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); })
         .then(function (r) { if (r.error) throw new Error(r.error); input.value = ''; box.style.display = 'none'; load(); })
         .catch(function () { if (window.LogFitSchedules) { window.LogFitSchedules.savePlan(plan); input.value = ''; box.style.display = 'none'; load(); return; } note('계획을 저장하지 못했어요. LogFit 연결을 확인해 주세요.'); });
     };
   }
   // Save confirmed dashboard records to LogFit data (same store Telegram uses), then refresh.
-  function saveToLogFit(input, box, records) { var note = function (text) { var n = box.querySelector('.save-note') || box.appendChild(document.createElement('span')); n.className = 'save-note'; n.textContent = text; }; records = records.filter(function (r) { return ['planned', 'draft', 'uncertain'].indexOf(r.completion) < 0; }); if (!records.length) { note('완료한 기록이 없어요. 앞으로 할 운동은 "~할 거야"처럼 계획으로 입력해 주세요.'); return; } if (records.some(function (r) { return !isValidLogFitRecordDate(r.record_date) || r.date_certainty === 'uncertain'; })) { note('날짜를 확인할 수 없는 기록이 있어요. 날짜를 넣어 다시 입력해 주세요.'); return; } var text = input.value; fetch(bridge + '/api/dashboard-records', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, records: records }) }).then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); input.value = ''; box.style.display = 'none'; load(); }).catch(function () { if (window.LogFitRecords) { window.LogFitRecords.saveConfirmed(records); input.value = ''; box.style.display = 'none'; load(); return; } note('저장하지 못했어요. LogFit 연결을 확인해 주세요.'); }); }
+  function saveToLogFit(input, box, records) { var note = function (text) { var n = box.querySelector('.save-note') || box.appendChild(document.createElement('span')); n.className = 'save-note'; n.textContent = text; }; records = records.filter(function (r) { return ['planned', 'draft', 'uncertain'].indexOf(r.completion) < 0; }); if (!records.length) { note('완료한 기록이 없어요. 앞으로 할 운동은 "~할 거야"처럼 계획으로 입력해 주세요.'); return; } if (records.some(function (r) { return !isValidLogFitRecordDate(r.record_date) || r.date_certainty === 'uncertain'; })) { note('날짜를 확인할 수 없는 기록이 있어요. 날짜를 넣어 다시 입력해 주세요.'); return; } var text = input.value; bridgeSave('/api/dashboard-records', { text: text, records: records }).then(function (r) { if (!r.ok) throw new Error('bridge_http_' + r.status); return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); input.value = ''; box.style.display = 'none'; load(); }).catch(function () { if (window.LogFitRecords) { window.LogFitRecords.saveConfirmed(records); input.value = ''; box.style.display = 'none'; load(); return; } note('저장하지 못했어요. LogFit 연결을 확인해 주세요.'); }); }
   // A confirmation still marked as waiting whose records are all saved (e.g. the same message sent twice).
   function alreadySaved(state, m) { if (m.kind !== 'record' || m.status !== 'awaiting_confirmation') return false; var saved = state.records || []; var list = (m.records || []).filter(Boolean); return list.length > 0 && list.every(function (r) { return saved.some(function (x) { return (r.id && x.id === r.id) || (x.raw_text === r.raw_text && x.record_date === r.record_date && (x.type || 'exercise') === (r.type || 'exercise')); }); }); }
   // Live completed-workout counts for the last 7 days (KST), shown next to the suggestion snapshot.
@@ -1721,7 +1727,7 @@ button{font-family:inherit;cursor:pointer}
       confirm.disabled = true;
       confirm.textContent = '저장 중…';
       if (saveStatus) saveStatus.textContent = '운동 기록을 저장하는 중이에요.';
-      fetch(bridge + '/api/dashboard-records', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: normalized.raw_text, records: [normalized] }) })
+      bridgeSave('/api/dashboard-records', { text: normalized.raw_text, records: [normalized] })
         .then(function (response) { if (!response.ok) throw new Error('bridge_http_' + response.status); return response.json(); })
         .then(function (resultValue) { if (resultValue.error) throw new Error(resultValue.error); if (statusNode) statusNode.textContent = resultValue.duplicate ? '이미 저장된 운동 기록이에요.' : '운동 기록을 저장했어요.'; if (saveStatus) saveStatus.textContent = resultValue.duplicate ? '이미 저장된 기록이에요.' : '저장 완료'; confirm.textContent = resultValue.duplicate ? '이미 저장됨' : '저장 완료'; closePhotoPanelSoon(); })
         .catch(function () {
