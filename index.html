@@ -194,6 +194,7 @@ button{font-family:inherit;cursor:pointer}
 .today-chip .src{font-weight:400;color:var(--muted);font-size:11px}
 .today-chip.plan-chip{background:#fff;border:1.5px dashed #9CA3AF}
 .today-chip .chip-del{width:22px;height:22px;border:0;border-radius:999px;background:#E5E7EB;color:#6B7280;font-size:11px;font-weight:700;padding:0}
+.today-chip .plan-skip{height:30px;padding:0 10px;border:1px solid #D1D5DB;border-radius:999px;background:#fff;color:#6B7280;font-weight:700;font-size:12px}
 .today-chip .chip-del.danger{width:auto;padding:0 8px;background:#DC2626;color:#fff}
 /* 기록 관리 (기록 탭) */
 .record-manage{display:flex;flex-direction:column;gap:8px}
@@ -242,7 +243,9 @@ button{font-family:inherit;cursor:pointer}
 .log-title{overflow-wrap:anywhere}
 [data-logfit="decision-log"]{overflow-x:hidden}
 /* AI 오늘 제안 (홈 코칭 카드 내) */
-.next .ai-suggest{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(191,219,254,.25);font-size:13px;color:#DBEAFE;line-height:1.55}
+.next .ai-suggest{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;font-size:13px;color:#DBEAFE;line-height:1.55}
+.next .ai-suggest .suggest-actions{display:flex;flex-wrap:wrap;gap:8px}
+.next .ai-suggest .suggest-actions button{flex:1 1 auto;min-width:96px}
 .next .ai-suggest .eyebrow{color:#93C5FD;font-size:11px;font-weight:700;letter-spacing:.04em}
 .next .ai-suggest strong{font-size:16px;color:#fff;line-height:1.4}
 .next .ai-suggest .next-actions{margin-top:4px}
@@ -292,7 +295,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b28</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b29</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -331,8 +334,8 @@ button{font-family:inherit;cursor:pointer}
 
     <section class="panel home-panel" data-tab-panel="home" data-home-active="coach">
       <aside class="next area-next home-card" data-home-card="coach">
-        <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
         <div class="ai-suggest" data-logfit="ai-suggest" hidden></div>
+        <div class="next-top" data-logfit="next-suggestion"><div class="empty" style="color:#BFDBFE">제안을 불러오는 중이에요.</div></div>
         <button type="button" class="home-card-toggle" data-home-card-toggle="coach" aria-expanded="true">코칭 열기</button>
       </aside>
       <section class="card home-card" data-home-card="avatar">
@@ -1259,6 +1262,19 @@ button{font-family:inherit;cursor:pointer}
         if (created.length) saveConfirmedLogFitRecords(created);
         return result.schedule;
       },
+      // 오늘 계획을 '못 했어요'로 표시: 기록은 만들지 않고 저녁 확인 대상에서만 제외한다.
+      skipPlan: function (scheduleId) {
+        var key = 'logfit.schedules.v1';
+        var schedules = [];
+        try { schedules = JSON.parse(localStorage.getItem(key) || '[]'); } catch (error) { return false; }
+        if (!Array.isArray(schedules)) return false;
+        var target = schedules.find(function (item) { return item && item.schedule_id === scheduleId; });
+        if (!target) return false;
+        target.status = 'skipped';
+        try { localStorage.setItem(key, JSON.stringify(schedules)); } catch (error) { return false; }
+        if (typeof window !== 'undefined' && typeof window.logfitSyncQueuePush === 'function') window.logfitSyncQueuePush();
+        return true;
+      },
       cancelPlan: function (change) {
         var key = 'logfit.schedules.v1';
         var existing = [];
@@ -1450,7 +1466,7 @@ button{font-family:inherit;cursor:pointer}
   window.addEventListener('resize', refitLogs);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitLogs);
   function response(text, pendingId) { return fetch(bridge + '/api/responses', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ text: text, pending_id: pendingId || null }) }).then(function (r) { return r.json(); }).then(function (r) { load(); return r; }); }
-  function renderNext(state) { var host = document.querySelector('[data-logfit="next-suggestion"]'); if (!host) return; var suggestionEntries = getEvents(state).map(function (e) { return { event: e, suggestion: e.metadata && e.metadata.suggestion }; }).filter(function (entry) { return entry.suggestion; }); var entry = suggestionEntries.slice(-1)[0]; var s = entry && entry.suggestion; var pendingId = entry && entry.event.event_id; if (!s || (s.response !== 'none' && s.response !== 'accepted')) { host.innerHTML = '<div class="empty" style="color:#BFDBFE">오늘은 대기 중인 제안이 없어요</div>'; return; } var accepted = s.response === 'accepted'; var option = s.options && s.options[0]; var title = accepted ? '✅ 승인됨 · 05:30 알림' : (option ? emoji(option.activity) + ' ' + option.date.slice(5).replace('-', '월 ') + ' ' + option.time + '<br>' + option.activity : '다음 제안'); host.innerHTML = '<div><div class="eyebrow">' + (accepted ? '제안 처리 완료' : '다음 제안 · 승인 대기') + '</div><h2>' + title + '</h2></div><details class="next-details"><summary>근거 보기</summary><div class="next-lines"><div><span class="k">근거</span><span>' + esc(s.reason || '판단 근거를 확인해 주세요.') + (s.created_at ? '<small class="asof">제안 시점 ' + esc(dateLabel(s.created_at) + ' ' + time(s.created_at)) + ' 기준</small>' : '') + '</span></div><div><span class="k">현재</span><span>' + esc(currentWeekCounts(state)) + '</span></div></div></details><div class="next-actions">' + (accepted ? '' : '<button type="button" class="btn-primary" data-response="1안 승인" data-pending-id="' + esc(pendingId || '') + '">승인하고 알림 등록</button>' + (s.options && s.options.length > 1 ? '<button type="button" class="btn-ghost" data-show-alternatives>대안 보기</button>' : '') + '<button type="button" class="btn-ghost small" data-response="거절" data-pending-id="' + esc(pendingId || '') + '">거절</button>') + '</div>' + (accepted || !s.options || s.options.length < 2 ? '' : '<div class="next-alternatives" hidden>' + s.options.slice(1).map(function (alt, i) { return '<button type="button" class="btn-ghost" data-response="' + (i + 2) + '안 승인" data-pending-id="' + esc(pendingId || '') + '">' + esc(emoji(alt.activity) + ' ' + alt.date.slice(5).replace('-', '월 ') + '일 ' + alt.time + ' · ' + alt.activity + ' ' + alt.duration_min + '분' + (alt.indoor ? ' · 실내' : ' · 야외')) + ' 승인</button>'; }).join('') + '</div>'); host.querySelectorAll('[data-response]').forEach(function (b) { b.onclick = function () { response(b.dataset.response, b.dataset.pendingId); }; }); var altToggle = host.querySelector('[data-show-alternatives]'); var altList = host.querySelector('.next-alternatives'); if (altToggle && altList) altToggle.onclick = function () { altList.hidden = !altList.hidden; altToggle.textContent = altList.hidden ? '대안 보기' : '대안 접기'; }; }
+  function renderNext(state) { var host = document.querySelector('[data-logfit="next-suggestion"]'); if (!host) return; var suggestionEntries = getEvents(state).map(function (e) { return { event: e, suggestion: e.metadata && e.metadata.suggestion }; }).filter(function (entry) { return entry.suggestion; }); var entry = suggestionEntries.slice(-1)[0]; var s = entry && entry.suggestion; var pendingId = entry && entry.event.event_id; if (!s || (s.response !== 'none' && s.response !== 'accepted')) { host.innerHTML = ''; return; } var accepted = s.response === 'accepted'; var option = s.options && s.options[0]; var title = accepted ? '✅ 승인됨 · 05:30 알림' : (option ? emoji(option.activity) + ' ' + option.date.slice(5).replace('-', '월 ') + ' ' + option.time + '<br>' + option.activity : '다음 제안'); host.innerHTML = '<div><div class="eyebrow">' + (accepted ? '제안 처리 완료' : '다음 제안 · 승인 대기') + '</div><h2>' + title + '</h2></div><details class="next-details"><summary>근거 보기</summary><div class="next-lines"><div><span class="k">근거</span><span>' + esc(s.reason || '판단 근거를 확인해 주세요.') + (s.created_at ? '<small class="asof">제안 시점 ' + esc(dateLabel(s.created_at) + ' ' + time(s.created_at)) + ' 기준</small>' : '') + '</span></div><div><span class="k">현재</span><span>' + esc(currentWeekCounts(state)) + '</span></div></div></details><div class="next-actions">' + (accepted ? '' : '<button type="button" class="btn-primary" data-response="1안 승인" data-pending-id="' + esc(pendingId || '') + '">승인하고 알림 등록</button>' + (s.options && s.options.length > 1 ? '<button type="button" class="btn-ghost" data-show-alternatives>대안 보기</button>' : '') + '<button type="button" class="btn-ghost small" data-response="거절" data-pending-id="' + esc(pendingId || '') + '">거절</button>') + '</div>' + (accepted || !s.options || s.options.length < 2 ? '' : '<div class="next-alternatives" hidden>' + s.options.slice(1).map(function (alt, i) { return '<button type="button" class="btn-ghost" data-response="' + (i + 2) + '안 승인" data-pending-id="' + esc(pendingId || '') + '">' + esc(emoji(alt.activity) + ' ' + alt.date.slice(5).replace('-', '월 ') + '일 ' + alt.time + ' · ' + alt.activity + ' ' + alt.duration_min + '분' + (alt.indoor ? ' · 실내' : ' · 야외')) + ' 승인</button>'; }).join('') + '</div>'); host.querySelectorAll('[data-response]').forEach(function (b) { b.onclick = function () { response(b.dataset.response, b.dataset.pendingId); }; }); var altToggle = host.querySelector('[data-show-alternatives]'); var altList = host.querySelector('.next-alternatives'); if (altToggle && altList) altToggle.onclick = function () { altList.hidden = !altList.hidden; altToggle.textContent = altList.hidden ? '대안 보기' : '대안 접기'; }; }
   var selectedWeekOffset = 0;
   function weekStartForOffset(now, offset) { var today = getKstDate(now); var k = getKstParts(now); var monday = addKstDays(today, -((k.weekday + 6) % 7)); return addKstDays(monday, Number(offset || 0) * 7); }
   function weekRangeLabel(monday) { return dateLabel(monday) + ' ~ ' + dateLabel(addKstDays(monday, 6)); }
@@ -1556,13 +1572,13 @@ button{font-family:inherit;cursor:pointer}
     var list = (state.records || []).filter(function (record) { return record.record_date === today; });
     // 오늘 날짜의 미완료 계획: 탭 한 번으로 완료 기록까지 만든다.
     var pendingPlans = (state.schedules || []).filter(function (s) {
-      if (!s || !s.schedule_id || s.status === 'cancelled' || s.status === 'completed') return false;
+      if (!s || !s.schedule_id || s.status === 'cancelled' || s.status === 'completed' || s.status === 'skipped') return false;
       var date = s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : (s.plan_date || null);
       return date === today;
     });
     var planHtml = pendingPlans.map(function (s) {
       var minutes = Number(s.expected_duration_min);
-      return '<div class="today-chip plan-chip">📋 ' + esc((s.time_label ? s.time_label + ' · ' : '') + (s.activity_name || '운동')) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<button type="button" class="plan-complete" data-complete-plan="' + esc(s.schedule_id) + '">✅ 완료</button></div>';
+      return '<div class="today-chip plan-chip">📋 ' + esc((s.time_label ? s.time_label + ' · ' : '') + (s.activity_name || '운동')) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<button type="button" class="plan-complete" data-complete-plan="' + esc(s.schedule_id) + '">✅ 완료</button><button type="button" class="plan-skip" data-skip-plan="' + esc(s.schedule_id) + '">못 했어요</button></div>';
     }).join('');
     host.innerHTML = planHtml + (list.length ? list.map(function (record) {
       var name = record.type === 'meal' ? (record.meal_period ? record.meal_period + ' ' : '') + (record.item || '식사') : record.type === 'rest' ? '휴식' : (record.exercise_type || record.activity_name || record.item || '운동');
@@ -1574,6 +1590,11 @@ button{font-family:inherit;cursor:pointer}
         if (!window.LogFitSchedules || typeof window.LogFitSchedules.completePlan !== 'function') return;
         var done = window.LogFitSchedules.completePlan(btn.dataset.completePlan);
         if (done) load();
+      };
+    });
+    host.querySelectorAll('[data-skip-plan]').forEach(function (btn) {
+      btn.onclick = function () {
+        if (window.LogFitSchedules && typeof window.LogFitSchedules.skipPlan === 'function' && window.LogFitSchedules.skipPlan(btn.dataset.skipPlan)) load();
       };
     });
     host.querySelectorAll('[data-del-record]').forEach(bindRecordDelete);
@@ -2203,34 +2224,51 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         var weatherLine = w && w.temp_max_c != null
           ? Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ' · 강수 ' + w.precipitation_probability_pct + '%' : '')
           : '';
-        var ACCEPT_KEY = 'logfit.suggest.accepted.v1';
-        var accepted = false;
-        try { accepted = localStorage.getItem(ACCEPT_KEY) === s.date; } catch (error) {}
-        box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + '</div>'
-          + '<strong>' + esc(s.headline) + '</strong>'
-          + '<span>' + esc(s.detail) + '</span>'
-          + '<div class="next-actions">' + (accepted
-            ? '<span class="suggest-done">✅ 오늘 계획에 등록했어요</span>'
-            : '<button type="button" class="btn-primary" id="logfit-suggest-accept">계획에 등록</button>') + '</div>';
-        box.hidden = false;
-        var acceptBtn = document.getElementById('logfit-suggest-accept');
-        if (acceptBtn) acceptBtn.addEventListener('click', function () {
-          if (!window.LogFitSchedules) { acceptBtn.textContent = '저장 기능을 불러오지 못했어요'; return; }
-          try {
-            window.LogFitSchedules.savePlan({
-              activity_type: 'exercise',
-              activity_name: s.activity || '운동',
-              plan_date: s.date,
-              time_label: s.time_label || null,
-              duration_min: s.duration_min || null,
-              raw_text: 'AI 오늘 제안: ' + s.headline
-            });
-            try { localStorage.setItem(ACCEPT_KEY, s.date); } catch (error) {}
-            acceptBtn.outerHTML = '<span class="suggest-done">✅ 오늘 계획에 등록했어요 · 주간 탭에서 확인</span>';
-          } catch (error) {
-            acceptBtn.textContent = '등록 실패 · 다시 시도';
-          }
-        });
+        // 응답 3버튼: 그대로(계획 등록) / 짧게(절반 시간으로 등록) / 오늘 쉬기(휴식 기록)
+        var RESP_KEY = 'logfit.suggest.resp.v1';
+        function shortMinutes(min) { var v = Number(min); if (!Number.isFinite(v) || v <= 0) return 20; return Math.max(15, Math.round(v / 2 / 5) * 5); }
+        var doneLabel = {
+          keep: '✅ 그대로 계획에 등록했어요',
+          short: '✅ 짧은 버전(' + shortMinutes(s.duration_min) + '분)으로 등록했어요',
+          rest: '😴 오늘은 쉬기로 했어요 · 내일 다시 제안할게요'
+        };
+        function paint() {
+          var answered = null;
+          try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
+          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + '</div>'
+            + '<strong>' + esc(s.headline) + '</strong>'
+            + '<span>' + esc(s.detail) + '</span>'
+            + '<div class="next-actions suggest-actions">' + (answered && doneLabel[answered]
+              ? '<span class="suggest-done">' + doneLabel[answered] + '</span>'
+              : '<button type="button" class="btn-primary" data-suggest-choice="keep">그대로 할게요</button>'
+                + '<button type="button" class="btn-ghost" data-suggest-choice="short">짧게 ' + shortMinutes(s.duration_min) + '분</button>'
+                + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>';
+          box.hidden = false;
+          box.querySelectorAll('[data-suggest-choice]').forEach(function (btn) {
+            btn.onclick = function () {
+              var choice = btn.dataset.suggestChoice;
+              try {
+                if (choice === 'rest') {
+                  if (window.LogFitRecords) window.LogFitRecords.saveConfirmed([{ type: 'rest', raw_text: '오늘 쉬기 (제안 응답)', item: '휴식', record_date: s.date, completion: 'completed' }]);
+                } else if (window.LogFitSchedules) {
+                  window.LogFitSchedules.savePlan({
+                    activity_type: 'exercise',
+                    activity_name: s.activity || '운동',
+                    plan_date: s.date,
+                    time_label: s.time_label || null,
+                    duration_min: choice === 'short' ? shortMinutes(s.duration_min) : (s.duration_min || null),
+                    raw_text: 'AI 오늘 제안(' + (choice === 'short' ? '짧게' : '그대로') + '): ' + s.headline
+                  });
+                }
+                try { localStorage.setItem(RESP_KEY, JSON.stringify({ date: s.date, choice: choice })); } catch (error) {}
+                // 선택 로그는 서버에도 남긴다 (주간 리포트의 코치 효과 지표)
+                window.logfitAgentFetch('/api/suggest/respond', { date: s.date, choice: choice }).catch(function () {});
+                paint();
+              } catch (error) {}
+            };
+          });
+        }
+        paint();
       })
       .catch(function () {});
   }

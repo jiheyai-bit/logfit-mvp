@@ -42,6 +42,19 @@ export async function generateWeeklyReport(env, today) {
     .filter((s) => s && s.planned_start_at && String(s.planned_start_at).slice(0, 10) >= weekStart && String(s.planned_start_at).slice(0, 10) <= today && s.status !== 'cancelled')
     .map((s) => ({ date: String(s.planned_start_at).slice(0, 10), name: s.activity_name, status: s.status }));
 
+  // 코치 효과 지표: '짧게' 선택한 날과 그중 실제 완료한 날 (알림 클릭 ≠ 도움이 됐다 를 구분)
+  let responses = [];
+  try { responses = JSON.parse((await env.LOGFIT_KV.get('suggest.responses.v1')) || '[]'); } catch (error) { responses = []; }
+  const weekResponses = (Array.isArray(responses) ? responses : []).filter((r) => r && r.date >= weekStart && r.date <= today);
+  const shortDays = weekResponses.filter((r) => r.choice === 'short').map((r) => r.date);
+  const completedDates = new Set(weekRecords.filter((r) => r.type === 'exercise').map((r) => r.date));
+  const coachMetrics = {
+    short_chosen: shortDays.length,
+    short_completed: shortDays.filter((d) => completedDates.has(d)).length,
+    keep_chosen: weekResponses.filter((r) => r.choice === 'keep').length,
+    rest_chosen: weekResponses.filter((r) => r.choice === 'rest').length,
+  };
+
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const response = await client.messages.create({
     model: MODEL,
@@ -65,6 +78,8 @@ export async function generateWeeklyReport(env, today) {
         unlocked_benefits: avatar.benefits.filter((b) => b.unlocked).map((b) => b.label),
         week_records: weekRecords,
         week_plans: weekPlans,
+        coach_metrics: coachMetrics,
+        coach_metrics_note: '짧게 선택(short_chosen) 중 실제 완료(short_completed)가 있으면, 시간이 부족한 날 짧게라도 운동하도록 코치가 도운 것이니 한 문장으로 짚어줘.',
       }),
     }],
   });
@@ -77,7 +92,7 @@ export async function generateWeeklyReport(env, today) {
     week_start: weekStart,
     generated_at: new Date().toISOString(),
     text,
-    stats: { days: avatar.thisWeek.days, goal: avatar.thisWeek.goal, minutes: avatar.thisWeek.minutes, level: avatar.level, stage: avatar.stageName, streak_weeks: avatar.streakWeeks },
+    stats: { days: avatar.thisWeek.days, goal: avatar.thisWeek.goal, minutes: avatar.thisWeek.minutes, level: avatar.level, stage: avatar.stageName, streak_weeks: avatar.streakWeeks, coach: coachMetrics },
   };
   await env.LOGFIT_KV.put(REPORT_KEY, JSON.stringify(report));
   report.telegram_sent = await sendTelegram(env, '📊 LogFit 주간 리포트\n\n' + text);

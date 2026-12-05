@@ -10,8 +10,9 @@ routes = [
 
 # 주간 리포트: 매주 일요일 20:30 KST (= 11:30 UTC)
 # 아침 운동 제안: 매일 05:30 KST (= 전날 20:30 UTC)
+# 저녁 운동 확인: 매일 21:30 KST (= 12:30 UTC)
 [triggers]
-crons = ["30 11 * * SUN", "30 20 * * *"]
+crons = ["30 11 * * SUN", "30 20 * * *", "30 12 * * *"]
 
 [vars]
 # 웹푸시 VAPID 공개키 (비공개키는 wrangler secret VAPID_PRIVATE_KEY)

@@ -51,6 +51,25 @@ async function loadState(env) {
   return { records: [], schedules: [], updated_at: null };
 }
 
+// 저녁 확인: 오늘 계획이 아직 '예정'이면 완료 여부를 묻는 푸시를 보낸다 (LLM 미사용).
+async function eveningCheck(env) {
+  const state = await loadState(env);
+  const today = kstToday();
+  const pending = state.schedules.filter((s) => {
+    if (!s || s.status !== 'scheduled') return false;
+    const date = s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : s.plan_date;
+    return date === today;
+  });
+  if (!pending.length) return;
+  const names = pending.map((s) => (s.activity_name || '운동') + (s.expected_duration_min ? ' ' + s.expected_duration_min + '분' : '')).join(', ');
+  await sendPushToAll(env, {
+    title: '🌙 오늘 운동 확인',
+    body: names + ' 했나요? 앱에서 ✅ 완료를 누르거나, 못 했으면 「못 했어요」로 알려주세요.',
+    tag: 'logfit-evening',
+    data: { url: './' },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -66,13 +85,31 @@ export default {
     const isAgentRoute = url.pathname === '/api/agent/parse' || url.pathname === '/api/agent/coach' || url.pathname === '/api/agent/suggest';
     const isReportRoute = url.pathname === '/api/report/latest' || url.pathname === '/api/report/run';
     const isPushRoute = url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe' || url.pathname === '/api/push/test';
-    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute) {
+    const isRespondRoute = url.pathname === '/api/suggest/respond';
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
     const token = request.headers.get('x-logfit-token');
     if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
       return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    // 오늘 제안에 대한 응답(그대로/짧게/쉬기) 기록 — 코치 효과 지표의 원천 데이터.
+    if (isRespondRoute) {
+      if (request.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      let body = {};
+      try { body = await request.json(); } catch (error) { return jsonResponse({ error: 'invalid_json' }, 400); }
+      const choice = ['keep', 'short', 'rest'].includes(body.choice) ? body.choice : null;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? body.date : null;
+      if (!choice || !date) return jsonResponse({ error: 'invalid_response' }, 400);
+      let log = [];
+      try { log = JSON.parse((await env.LOGFIT_KV.get('suggest.responses.v1')) || '[]'); } catch (error) { log = []; }
+      if (!Array.isArray(log)) log = [];
+      log = log.filter((item) => item && item.date !== date); // 같은 날 응답은 마지막 것만
+      log.push({ date, choice, at: new Date().toISOString() });
+      await env.LOGFIT_KV.put('suggest.responses.v1', JSON.stringify(log.slice(-90)));
+      return jsonResponse({ ok: true });
     }
 
     if (isPushRoute) {
@@ -154,8 +191,12 @@ export default {
     return jsonResponse({ error: 'method_not_allowed' }, 405);
   },
 
-  // 크론: 일요일 20:30 KST 주간 리포트 / 매일 05:30 KST 아침 운동 제안 + 푸시
+  // 크론: 일요일 20:30 KST 주간 리포트 / 매일 05:30 KST 아침 제안 푸시 / 매일 21:30 KST 저녁 확인 푸시
   async scheduled(event, env, ctx) {
+    if (event.cron === '30 12 * * *') {
+      ctx.waitUntil(eveningCheck(env).catch(() => {}));
+      return;
+    }
     if (!env.ANTHROPIC_API_KEY) return;
     if (event.cron === '30 20 * * *') {
       ctx.waitUntil(runMorningSuggestion(env, kstToday(), sendPushToAll).catch(() => {}));
