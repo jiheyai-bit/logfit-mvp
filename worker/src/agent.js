@@ -144,8 +144,20 @@ export async function handleAgentSuggest(body, env) {
   if (!Array.isArray(responseLog)) responseLog = [];
   const yesterdayDate = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
   const choiceLabel = { keep: '그대로 할게요', short: '짧게 할게요', rest: '오늘은 쉴래요' };
+  // 버튼 응답과 실제 기록이 어긋나면 기록이 이긴다(예: '쉬래요'를 누르고도 실제로는 운동한 날).
+  const exerciseMinutesOn = (date) => records
+    .filter((r) => r && r.type === 'exercise' && r.completion === 'completed' && r.record_date === date)
+    .reduce((sum, r) => sum + (Number(r.duration_min) > 0 ? Number(r.duration_min) : 0), 0);
+  const reconcileResponse = (entry) => {
+    if (!entry) return null;
+    const label = choiceLabel[entry.choice] || entry.choice;
+    const minutes = exerciseMinutesOn(entry.date);
+    if (entry.choice === 'rest' && minutes > 0) return '쉬겠다고 답했지만 실제로는 운동함(총 ' + minutes + '분)';
+    if ((entry.choice === 'keep' || entry.choice === 'short') && minutes === 0) return '"' + label + '"라고 답했지만 완료된 운동 기록은 없음';
+    return label;
+  };
   const yesterdayResponse = responseLog.find((r) => r && r.date === yesterdayDate);
-  const recentResponses = responseLog.filter((r) => r && r.date >= cutoffDate && r.date < today).map((r) => r.date + ' ' + (choiceLabel[r.choice] || r.choice));
+  const recentResponses = responseLog.filter((r) => r && r.date >= cutoffDate && r.date < today).map((r) => r.date + ' ' + reconcileResponse(r));
 
   // 3단계: 반복 패턴 감지 — 최근 14일에 '짧게'를 3회 이상 골랐고 프로필에 아직 없으면,
   // 짧은 버전을 기본으로 저장할지 앱에서 한 번 묻는다 (결정은 사용자 확인 후 프로필에 저장).
@@ -177,7 +189,7 @@ export async function handleAgentSuggest(body, env) {
       '  3) 아침 달리기는 주 2회를 목표로 한다. 이번 주 러닝 횟수가 2회 미만이고 날씨가 2)를 만족하면 아침 달리기 30분을 우선 제안한다. 이미 2회를 채웠으면 요가나 근력운동을 제안한다.',
       '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
       hasConstraint ? '- 오늘 사용자 제약: 운동 가능 시간이 ' + constraintMin + '분뿐이다. duration_min은 반드시 ' + constraintMin + '분 이하로, 그 시간 안에 효과적인 운동을 제안한다. reason_line에 이 제약을 반영한다.' : '',
-      '- yesterday_response가 있으면 reason_line에 자연스럽게 연결한다(예: 어제 쉬었으면 가볍게 다시 시작, 어제 짧게 했으면 칭찬과 함께 오늘 분량 제안).',
+      '- yesterday_response는 버튼 응답을 실제 기록과 대조해 보정한 사실이다. reason_line에 자연스럽게 연결하되(예: 어제 쉬었으면 가볍게 다시 시작), 응답과 기록이 어긋났던 날(예: 쉬겠다고 했지만 실제로는 운동함)은 기록 쪽을 사실로 말한다. 실제로 운동한 날을 쉬었다고 말하지 않는다.',
       '- 사용자 루틴에 "짧은 버전 선호"가 있으면 duration_min을 30분 이하로 제안한다.',
       profile ? '- 사용자 평소 루틴: ' + profile : '',
     ].filter(Boolean).join('\n'),
@@ -189,7 +201,7 @@ export async function handleAgentSuggest(body, env) {
         today_plans: todayPlans,
         this_week_run_count: weekRunCount,
         week_progress: { level: avatar.level, stage: avatar.stageName, this_week: avatar.thisWeek, streak_weeks: avatar.streakWeeks },
-        yesterday_response: yesterdayResponse ? (choiceLabel[yesterdayResponse.choice] || yesterdayResponse.choice) : null,
+        yesterday_response: reconcileResponse(yesterdayResponse),
         recent_responses: recentResponses.slice(-7),
         today_constraint_min: hasConstraint ? constraintMin : null,
       }) + '\n위 데이터를 바탕으로 오늘 운동 제안을 만들어줘.',
