@@ -77,17 +77,31 @@ export async function handleAgentParse(body, env) {
 async function fetchWeather(date) {
   const url = 'https://api.open-meteo.com/v1/forecast?latitude=37.5283&longitude=126.9349'
     + '&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,windspeed_10m_max'
+    + '&hourly=temperature_2m,precipitation_probability,windspeed_10m'
     + '&timezone=Asia%2FSeoul&start_date=' + date + '&end_date=' + date;
   const response = await fetch(url);
   if (!response.ok) throw new Error('weather_http_' + response.status);
   const data = await response.json();
   const daily = data.daily || {};
+  // 시간대별 요약: 하루 최대 강수확률만 보면 밤비 예보에도 "종일 비"가 되므로,
+  // 운동 가능한 세 시간대(아침/낮/저녁)로 나눠 따로 전달한다.
+  const hourly = data.hourly || {};
+  const slotOf = (name, from, to) => {
+    const idx = [];
+    (hourly.time || []).forEach((t, i) => { const h = Number(String(t).slice(11, 13)); if (h >= from && h <= to) idx.push(i); });
+    if (!idx.length) return null;
+    const nums = (arr) => idx.map((i) => Number((arr || [])[i])).filter((v) => Number.isFinite(v));
+    const avg = (vs) => (vs.length ? Math.round(vs.reduce((a, b) => a + b, 0) / vs.length) : null);
+    const max = (vs) => (vs.length ? Math.max(...vs) : null);
+    return { slot: name, temp_c: avg(nums(hourly.temperature_2m)), precip_pct: max(nums(hourly.precipitation_probability)), wind_kmh: max(nums(hourly.windspeed_10m)) };
+  };
   return {
     date,
     temp_min_c: daily.temperature_2m_min && daily.temperature_2m_min[0],
     temp_max_c: daily.temperature_2m_max && daily.temperature_2m_max[0],
     precipitation_probability_pct: daily.precipitation_probability_max && daily.precipitation_probability_max[0],
     windspeed_max_kmh: daily.windspeed_10m_max && daily.windspeed_10m_max[0],
+    hours: [slotOf('아침(06~09시)', 6, 9), slotOf('낮(11~15시)', 11, 15), slotOf('저녁(18~22시)', 18, 22)].filter(Boolean),
   };
 }
 
@@ -185,8 +199,8 @@ export async function handleAgentSuggest(body, env) {
       '- 주간 목표는 운동한 날 3일. 무리한 강도는 권하지 않는다.',
       isMorning ? '- 지금은 아침 5시 30분, 기상 알람과 함께 보내는 제안이다. 오늘 하루의 운동을 상쾌하게 시작할 수 있게 쓴다.' : '',
       '- 제안 날씨 규칙(우선순위 순):',
-      '  1) 비가 오면(강수확률 60% 이상) 저녁 실내 운동을 제안한다.',
-      '  2) 바람이 강하지 않고(최대풍속 25km/h 미만) 기온이 영하 2℃ 이상이면 야외 아침 달리기 30분을 제안하기 좋은 날씨다.',
+      '  1) 강수확률은 반드시 시간대별(weather.hours)로 판단한다. 제안하는 시간대의 강수확률이 60% 이상이면 그 시간대는 실내를 제안하고, 강수확률이 낮은 시간대가 있으면 그 시간대의 야외 운동을 제안해도 좋다. 하루 최대 강수확률(precipitation_probability_pct)만 보고 "종일 비"라고 말하지 않는다.',
+      '  2) 그 시간대 바람이 강하지 않고(25km/h 미만) 기온이 영하 2℃ 이상이면 야외 아침 달리기 30분을 제안하기 좋은 날씨다.',
       '  3) 아침 달리기는 주 2회를 목표로 한다. 이번 주 러닝 횟수가 2회 미만이고 날씨가 2)를 만족하면 아침 달리기 30분을 우선 제안한다. 이미 2회를 채웠으면 요가나 근력운동을 제안한다.',
       '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
       hasConstraint ? '- 오늘 사용자 제약: 운동 가능 시간이 ' + constraintMin + '분뿐이다. duration_min은 반드시 ' + constraintMin + '분 이하로, 그 시간 안에 효과적인 운동을 제안한다. reason_line에 이 제약을 반영한다.' : '',

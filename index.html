@@ -303,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b37</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b38</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2259,8 +2259,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     fetchSuggest().catch(function () {});
     function render(s) {
         var w = s.weather;
+        // 강수는 하루 최대값 대신 시간대별 요약을 보여준다 (밤비 예보가 "종일 비"처럼 보이지 않게).
+        var rainLine = '';
+        if (w && Array.isArray(w.hours) && w.hours.length) {
+          rainLine = ' · 강수 ' + w.hours.map(function (h) { return h.slot.slice(0, 2) + ' ' + (h.precip_pct != null ? h.precip_pct : '-') + '%'; }).join('·');
+        } else if (w && w.precipitation_probability_pct != null) {
+          rainLine = ' · 강수 ' + w.precipitation_probability_pct + '%';
+        }
         var weatherLine = w && w.temp_max_c != null
-          ? Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ' · 강수 ' + w.precipitation_probability_pct + '%' : '')
+          ? Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + rainLine
           : '';
         // 응답 3버튼: 그대로(계획 등록) / 짧게(절반 시간으로 등록) / 오늘 쉬기(휴식 기록)
         var RESP_KEY = 'logfit.suggest.resp.v1';
