@@ -122,7 +122,9 @@ export async function handleAgentSuggest(body, env) {
   // 당일 제약(예: "오늘은 20분만 가능") — 있으면 캐시를 건너뛰고 새로 생성한다.
   const constraintMin = Number(body.constraint_min);
   const hasConstraint = Number.isFinite(constraintMin) && constraintMin >= 10 && constraintMin <= 180;
-  if (!body.force && !hasConstraint) {
+  // 시간대 변경 요청(예: "아침 말고 저녁에 할래") — 있으면 캐시를 건너뛰고 그 시간대로 다시 제안한다.
+  const timePref = ['아침', '점심', '저녁'].includes(body.time_pref) ? body.time_pref : null;
+  if (!body.force && !hasConstraint && !timePref) {
     try {
       const cached = await env.LOGFIT_KV.get(cacheKey);
       if (cached) return { status: 200, body: { suggestion: JSON.parse(cached), cached: true } };
@@ -204,6 +206,8 @@ export async function handleAgentSuggest(body, env) {
       '  3) 아침 달리기는 주 2회를 목표로 한다. 이번 주 러닝 횟수가 2회 미만이고 날씨가 2)를 만족하면 아침 달리기 30분을 우선 제안한다. 이미 2회를 채웠으면 요가나 근력운동을 제안한다.',
       '- 오늘 이미 계획이 있으면 그 계획을 응원하는 제안으로 만든다.',
       hasConstraint ? '- 오늘 사용자 제약: 운동 가능 시간이 ' + constraintMin + '분뿐이다. duration_min은 반드시 ' + constraintMin + '분 이하로, 그 시간 안에 효과적인 운동을 제안한다. reason_line에 이 제약을 반영한다.' : '',
+      timePref ? '- 사용자가 오늘은 ' + timePref + ' 시간대에 운동하고 싶다고 했다. time_label을 반드시 "' + timePref + '"로 하고, 그 시간대의 날씨(weather.hours)로 실내/야외를 판단한다. reason_line에 이 요청을 반영한다.' : '',
+      '- 아침 시간대가 비(강수확률 60% 이상)이거나 기온 0℃ 이하로 추우면, 본 제안은 저녁 운동으로 하고 detail에 아침엔 5~10분 가벼운 실내 스트레칭을 곁들여 권한다.',
       '- yesterday_response는 버튼 응답을 실제 기록과 대조해 보정한 사실이다. reason_line에 자연스럽게 연결하되(예: 어제 쉬었으면 가볍게 다시 시작), 응답과 기록이 어긋났던 날(예: 쉬겠다고 했지만 실제로는 운동함)은 기록 쪽을 사실로 말한다. 실제로 운동한 날을 쉬었다고 말하지 않는다.',
       '- 사용자 루틴에 "짧은 버전 선호"가 있으면 duration_min을 30분 이하로 제안한다.',
       profile ? '- 사용자 평소 루틴: ' + profile : '',
@@ -219,6 +223,7 @@ export async function handleAgentSuggest(body, env) {
         yesterday_response: reconcileResponse(yesterdayResponse),
         recent_responses: recentResponses.slice(-7),
         today_constraint_min: hasConstraint ? constraintMin : null,
+        time_preference: timePref,
       }) + '\n위 데이터를 바탕으로 오늘 운동 제안을 만들어줘.',
     }],
   });
