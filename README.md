@@ -55,6 +55,10 @@ node --test tests/
 
 프런트엔드만 보려면 `index.html`을 정적 서버로 열면 됩니다(동기화 토큰 미설정 시 로컬 localStorage 모드로 동작). 데이터는 브라우저 `localStorage`(`logfit.records.v1`, `logfit.schedules.v1`, `logfit.profile.v1`)에 저장되며, 사이트 데이터 삭제로 초기화됩니다.
 
+## 직접 설치해 보기
+
+본인 Cloudflare 계정에 배포해 전체 기능을 써보려면 [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)를 따라 하세요 (5분 로컬 체험 / 30분 풀 배포 두 가지 경로).
+
 ## Worker 배포 (자기 환경에 올릴 때)
 
 ```bash
