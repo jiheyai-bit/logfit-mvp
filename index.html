@@ -307,7 +307,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b48</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b49</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1595,7 +1595,7 @@ button{font-family:inherit;cursor:pointer}
       ? '<div class="stat"><span class="k">체중</span><span class="v">' + (v.weight_kg == null ? '—' : v.weight_kg + '<small> kg</small>' + delta(v.weight_kg, prev && prev.weight_kg, 'kg')) + '</span></div>'
         + '<div class="stat"><span class="k">체지방률</span><span class="v">' + (v.body_fat_pct == null ? '—' : v.body_fat_pct + '<small> %</small>' + delta(v.body_fat_pct, prev && prev.body_fat_pct, '%p')) + '</span></div>'
         + '<div class="stat"><span class="k">근육량</span><span class="v">' + (v.muscle_kg == null ? '—' : v.muscle_kg + '<small> kg</small>' + delta(v.muscle_kg, prev && prev.muscle_kg, 'kg')) + '</span></div>'
-        + '<p class="note">' + esc(v.record_date || '') + ' 기준 · 데이터 출처: ' + esc(v.source === 'photo_ocr' ? '사진' : v.raw_text === '신체 기록 직접 입력' ? '직접 입력' : '문장 입력') + '</p>'
+        + '<p class="note">' + esc(v.record_date || '') + ' 기준 · 데이터 출처: ' + esc(v.source === 'shortcut' ? '인바디 자동 연동' : v.source === 'photo_ocr' ? '사진' : v.raw_text === '신체 기록 직접 입력' ? '직접 입력' : '문장 입력') + '</p>'
       : '<p class="note">아직 신체 기록이 없어요. 아래에 입력하거나, 입력창에 "체중 55.2kg 체지방 28%"처럼 적어 보세요.</p>';
     host.innerHTML = statsHtml
       + '<div class="body-input"><input type="number" step="0.1" min="0" inputmode="decimal" placeholder="체중 kg" data-body-field="weight_kg">'

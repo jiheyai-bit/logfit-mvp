@@ -117,7 +117,8 @@ export default {
     const isRespondRoute = url.pathname === '/api/suggest/respond';
     const isOpsRoute = url.pathname === '/api/ops/failures';
     const isConfigRoute = url.pathname === '/api/config';
-    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isOpsRoute && !isConfigRoute) {
+    const isBodyRoute = url.pathname === '/api/body';
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isOpsRoute && !isConfigRoute && !isBodyRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
@@ -150,6 +151,44 @@ export default {
         }
       }
       return jsonResponse({ config: cfg });
+    }
+
+    // 신체 지표 수신: 아이폰 단축어가 Apple 건강(인바디 연동)의 체중·체지방·근육량을 보내는 창구.
+    // 하루 1건으로 고정된 id를 써서, 같은 날 여러 번 재면 마지막 값으로 덮어쓴다.
+    if (isBodyRoute) {
+      if (request.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      let body = {};
+      try { body = await request.json(); } catch (error) { return jsonResponse({ error: 'invalid_json' }, 400); }
+      const inRange = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+      const weight = Number(body.weight_kg);
+      const fat = Number(body.body_fat_pct);
+      const muscle = Number(body.muscle_kg);
+      const hasWeight = inRange(weight, 20, 300);
+      const hasFat = inRange(fat, 1, 60);
+      const hasMuscle = inRange(muscle, 5, 100);
+      if (!hasWeight && !hasFat && !hasMuscle) {
+        return jsonResponse({ error: 'invalid_body_stats', message: 'weight_kg(20~300), body_fat_pct(1~60), muscle_kg(5~100) 중 하나 이상이 필요해요.' }, 400);
+      }
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? body.date : kstToday();
+      const now = new Date().toISOString();
+      const record = {
+        id: 'body-shortcut-' + date,
+        type: 'body',
+        record_date: date,
+        completion: 'completed',
+        raw_text: '인바디 자동 연동 (Apple 건강)',
+        source: 'shortcut',
+        created_at: now,
+        updated_at: now,
+      };
+      if (hasWeight) record.weight_kg = Math.round(weight * 10) / 10;
+      if (hasFat) record.body_fat_pct = Math.round(fat * 10) / 10;
+      if (hasMuscle) record.muscle_kg = Math.round(muscle * 10) / 10;
+      const bodyState = await loadState(env);
+      bodyState.records = mergeById(bodyState.records, [record], 'id');
+      bodyState.updated_at = now;
+      await env.LOGFIT_KV.put(STATE_KEY, JSON.stringify(bodyState));
+      return jsonResponse({ ok: true, record });
     }
 
     // 크론 실패 이력 조회 — 운영 증빙(지속가능성)용.
