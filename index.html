@@ -262,6 +262,7 @@ button{font-family:inherit;cursor:pointer}
 .next .ai-suggest strong{font-size:16px;color:#fff;line-height:1.4}
 .next .ai-suggest .next-actions{margin-top:4px}
 .next .ai-suggest .suggest-done{font-size:13px;font-weight:700;color:#A7F3D0}
+.next .ai-suggest .suggest-yoga-ask{flex-basis:100%;font-size:13px;font-weight:600}
 /* AI 코치 채팅 */
 .ai-coach{display:flex;flex-direction:column;gap:10px}
 .ai-coach-log{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:4px 2px}
@@ -307,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b49</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b57</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2368,7 +2369,21 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
           if (s && s.headline) render(s);
         });
     }
-    fetchSuggest().catch(function () {});
+    // 토큰이 없는 로컬 모드(처음 둘러보는 사람)나 서버 오류 시, 빈 파란 카드 대신 안내를 채운다.
+    fetchSuggest().catch(function (error) {
+      var noToken = /토큰을 먼저 저장/.test(String((error && error.message) || ''));
+      box.innerHTML = '<div class="eyebrow">AI 오늘 제안</div>'
+        + '<strong>🤖 AI 코치가 날씨를 보고 오늘 운동을 제안해요</strong>'
+        + (noToken
+          ? '<span>동기화 토큰을 저장하면 매일 아침, 날씨와 최근 기록에 맞춘 오늘의 운동 제안이 여기에 도착해요.</span>'
+            + '<div class="next-actions suggest-actions"><button type="button" class="btn-primary" data-suggest-goto-settings>⚙️ 설정에서 시작하기</button></div>'
+          : '<span>제안을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</span>');
+      var goto = box.querySelector('[data-suggest-goto-settings]');
+      if (goto) goto.onclick = function () {
+        var tab = document.querySelector('[data-tab="settings"]');
+        if (tab) tab.click();
+      };
+    });
     function render(s) {
         var w = s.weather;
         // 강수는 하루 최대값 대신 시간대별 요약을 보여준다 (밤비 예보가 "종일 비"처럼 보이지 않게).
@@ -2422,19 +2437,43 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
             };
           });
         }
+        var isYogaSug = /요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || ''));
+        var justAccepted = false;
+        // 제안 시간대가 지금과 맞는지 — 저녁 제안을 아침에 수락했는데 바로 수련으로 넘어가면 어색하다.
+        function slotMatchesNow(label) {
+          var h = new Date().getHours();
+          if (label === '아침') return h >= 4 && h < 12;
+          if (label === '낮') return h >= 11 && h < 18;
+          if (label === '저녁') return h >= 16 || h < 2;
+          return true;
+        }
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
+          // 오늘 운동을 이미 완료했으면 등록 버튼을 숨긴다 — 완료 후 「그대로 할게요」를 누르면 중복 계획이 생긴다.
+          var doneToday = false;
+          try {
+            doneToday = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).some(function (r) {
+              return r && !r.deleted && r.type === 'exercise' && r.completion === 'completed' && r.record_date === s.date;
+            });
+          } catch (error) {}
           box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · ' + esc((w && w.location_name) || '서울') + ' ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
             + '<strong>' + esc(s.headline) + '</strong>'
             + '<span>' + esc(s.detail) + '</span>'
             + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')
             + '<div class="next-actions suggest-actions">' + (answered && doneLabel[answered]
               ? '<span class="suggest-done">' + doneLabel[answered] + '</span>'
+                + (justAccepted && answered !== 'rest' && isYogaSug
+                  ? (slotMatchesNow(s.time_label)
+                    ? '<span class="suggest-yoga-ask">🧘 지금 바로 아바타와 수련을 시작할까요?</span><button type="button" class="btn-primary" data-yoga-ask-go>네, 시작할게요</button><button type="button" class="btn-ghost small" data-yoga-ask-later>나중에 할게요</button>'
+                    : '<span class="suggest-reason">🧘 ' + esc(s.time_label || '그때') + '이 되면 아래 수련 버튼으로 시작할 수 있어요</span>')
+                  : '')
+              : doneToday
+              ? '<span class="suggest-done">💪 오늘 운동은 이미 완료했어요 · 계획 등록은 생략할게요</span>'
               : '<button type="button" class="btn-primary" data-suggest-choice="keep">그대로 할게요</button>'
                 + '<button type="button" class="btn-ghost" data-suggest-choice="short">짧게 ' + shortMinutes(s.duration_min) + '분</button>'
                 + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>'
-            + (answered ? '' : '<div class="suggest-constraint">'
+            + (answered || doneToday ? '' : '<div class="suggest-constraint">'
               + (s.time_label !== '저녁' ? '<button type="button" class="constraint-toggle" data-suggest-evening>🌙 ' + esc(s.time_label || '아침') + ' 말고 저녁에 할래요</button>' : '')
               + '<button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
               + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>')
@@ -2445,6 +2484,10 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
           bindPattern(s);
           var yogaBtn = box.querySelector('[data-suggest-yoga]');
           if (yogaBtn) yogaBtn.onclick = function () { if (window.LogFitYoga) window.LogFitYoga.start(); };
+          var askGo = box.querySelector('[data-yoga-ask-go]');
+          if (askGo) askGo.onclick = function () { justAccepted = false; if (window.LogFitYoga) window.LogFitYoga.start(); paint(); };
+          var askLater = box.querySelector('[data-yoga-ask-later]');
+          if (askLater) askLater.onclick = function () { justAccepted = false; paint(); };
           var evening = box.querySelector('[data-suggest-evening]');
           if (evening) evening.onclick = function () {
             evening.disabled = true; evening.textContent = '🌙 저녁 제안 만드는 중…';
@@ -2482,6 +2525,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
                 try { localStorage.setItem(RESP_KEY, JSON.stringify({ date: s.date, choice: choice })); } catch (error) {}
                 // 선택 로그는 서버에도 남긴다 (주간 리포트의 코치 효과 지표)
                 window.logfitAgentFetch('/api/suggest/respond', { date: s.date, choice: choice }).catch(function () {});
+                justAccepted = choice !== 'rest';
                 paint();
               } catch (error) {}
             };
@@ -2805,6 +2849,22 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       audio.master.gain.linearRampToValueAtTime(target, now + (secs || 1));
     } catch (error) {}
   }
+  // iOS 무음 스위치 대응: 무음 모드에서는 WebAudio가 통째로 묵음이 된다.
+  // 무음 WAV를 <audio>로 루프 재생해 오디오 세션을 '미디어 재생'으로 바꾸면 음악이 나온다.
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRhQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YfAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA=';
+  function ensureMediaSession() {
+    try {
+      if (!audio.unlockEl) {
+        var a = document.createElement('audio');
+        a.setAttribute('playsinline', '');
+        a.loop = true;
+        a.src = SILENT_WAV;
+        audio.unlockEl = a;
+      }
+      var p = audio.unlockEl.play && audio.unlockEl.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (error) {}
+  }
   function startMusic() {
     if (!audio.musicOn || audio.master) return;
     try {
@@ -2818,19 +2878,22 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       master.connect(ctx.destination);
       var filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 620;
+      filter.frequency.value = 900;
       filter.connect(master);
-      [130.81, 196.0, 261.63].forEach(function (freq, i) {
+      // 휴대폰 스피커는 ~300Hz 아래를 거의 재생하지 못해, 저음만으로는 "음악이 안 나오는" 것처럼
+      // 들린다. 중음역(G4·C5) 배음을 더하고 볼륨을 올려 아이폰 스피커에서도 은은하게 들리게 한다.
+      [[130.81, 0.02], [196.0, 0.028], [261.63, 0.028], [392.0, 0.02], [523.25, 0.011]].forEach(function (pair, i) {
+        var freq = pair[0];
         var osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.value = freq;
-        osc.detune.value = (i - 1) * 4; // 미세한 디튠으로 따뜻한 울림
+        osc.detune.value = (i - 2) * 3; // 미세한 디튠으로 따뜻한 울림
         var gain = ctx.createGain();
-        gain.gain.value = i === 2 ? 0.012 : 0.024;
+        gain.gain.value = pair[1];
         var lfo = ctx.createOscillator();
         lfo.frequency.value = 0.05 + i * 0.013; // 20초 안팎의 아주 느린 숨결
         var lfoGain = ctx.createGain();
-        lfoGain.gain.value = i === 2 ? 0.005 : 0.009;
+        lfoGain.gain.value = pair[1] * 0.38;
         lfo.connect(lfoGain);
         lfoGain.connect(gain.gain);
         osc.connect(gain);
@@ -2885,16 +2948,41 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     } catch (error) {}
   }
   function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (error) {} }
+  // 오늘 예정 상태인 요가·스트레칭 계획을 찾는다 — 수련 기록과 계획을 연결해
+  // "수련은 했는데 계획은 예정으로 남는" 어긋남을 없앤다.
+  function todayYogaPlan() {
+    try {
+      var today = kstToday();
+      var schedules = JSON.parse(localStorage.getItem('logfit.schedules.v1') || '[]');
+      if (!Array.isArray(schedules)) return null;
+      return schedules.find(function (s) {
+        if (!s || s.status !== 'scheduled') return false;
+        var date = s.plan_date || (s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : null);
+        return date === today && /요가|스트레칭/.test(String(s.activity_name || ''));
+      }) || null;
+    } catch (error) { return null; }
+  }
   function recordSession(mins) {
     if (!session || session.recorded) return;
     session.recorded = true;
     try {
+      var plan = todayYogaPlan();
       if (window.LogFitRecords) window.LogFitRecords.saveConfirmed([{
         type: 'exercise', exercise_type: '요가', item: '아쉬탕가 요약 수련',
         raw_text: '아쉬탕가 요약 ' + mins + '분 (아바타 가이드 수련)',
-        record_date: kstToday(), duration_min: mins, completion: 'completed'
+        record_date: kstToday(), duration_min: mins, completion: 'completed',
+        linked_schedule_id: plan ? plan.schedule_id : undefined
       }]);
+      // 기록이 계획에 연결돼 있으므로 completePlan은 중복 기록 없이 계획만 완료로 바꾼다.
+      if (plan && window.LogFitSchedules && typeof window.LogFitSchedules.completePlan === 'function') {
+        window.LogFitSchedules.completePlan(plan.schedule_id);
+      }
     } catch (error) {}
+  }
+  // #yoga 해시는 1회용 입장권: 소비 즉시 지워서, iOS가 앱 상태를 복원하거나
+  // 새로고침될 때 수련 화면이 다시 튀어나오지 않게 한다.
+  function clearYogaHash() {
+    try { if (location.hash === '#yoga') history.replaceState(null, '', location.pathname + location.search); } catch (error) {}
   }
   function close() {
     if (!session) return;
@@ -2905,6 +2993,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     releaseWakeLock();
     stopSpeech();
     stopMusic();
+    try { if (audio.unlockEl) audio.unlockEl.pause(); } catch (error) {}
+    clearYogaHash();
   }
   function finish() {
     if (!session) return;
@@ -2992,11 +3082,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     document.body.style.overflow = 'hidden';
     requestWakeLock();
     paintStep();
+    ensureMediaSession();
     startMusic();
     speak('나마스테. 사마스티티. 호흡을 고르며 시작합니다.');
     // iOS 등에서 자동 진입(#yoga) 시 오디오가 잠겨 있으면 첫 터치에서 깨운다
     el.addEventListener('pointerdown', function () {
       try { if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (error) {}
+      ensureMediaSession();
       startMusic();
     }, { once: true });
     session.timer = setInterval(tick, 1000);
@@ -3030,10 +3122,27 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       close();
     };
   }
+  // 수련 전 확인 화면: 알림 탭·링크로 들어왔을 때 바로 수련에 던져 넣지 않고 먼저 묻는다.
+  // (첫 터치가 생기므로 iOS에서 음악·음성도 확실하게 켜진다)
+  function ask() {
+    if (session) return;
+    var old = document.querySelector('.yoga-confirm');
+    if (old) old.remove();
+    var el = document.createElement('div');
+    el.className = 'yoga-overlay yoga-confirm';
+    el.innerHTML = '<div class="yoga-main"><div class="yoga-avatar">' + CLOUD_SVG + '</div>'
+      + '<strong style="font-size:1.1rem">🧘 아쉬탕가 요약 수련 · 약 19분</strong>'
+      + '<span class="yoga-cue">지금 바로 시작할까요?<br>조용한 공간에서 매트를 펴 주세요.</span>'
+      + '<div class="yoga-controls" style="justify-content:center;margin-top:12px"><button type="button" data-yoga-confirm-go>🧘 지금 시작하기</button><button type="button" data-yoga-confirm-later>나중에 할게요</button></div></div>';
+    document.body.appendChild(el);
+    clearYogaHash();
+    el.querySelector('[data-yoga-confirm-go]').onclick = function () { el.remove(); start(); };
+    el.querySelector('[data-yoga-confirm-later]').onclick = function () { el.remove(); };
+  }
   if (typeof window !== 'undefined') {
-    window.LogFitYoga = { start: start, steps: STEPS };
-    // 데모·테스트용 직접 진입: https://logfit.jiheylab.com/#yoga
-    var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') start(); };
+    window.LogFitYoga = { start: start, ask: ask, steps: STEPS };
+    // 알림 탭·데모 직접 진입: https://logfit.jiheylab.com/#yoga — 확인 화면을 먼저 보여준다
+    var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') ask(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromHash);
     else openFromHash();
     // 앱이 이미 열려 있을 때 알림 탭으로 #yoga 해시만 바뀌는 경우도 처리
