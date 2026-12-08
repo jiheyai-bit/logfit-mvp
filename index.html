@@ -303,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b40</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b41</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2610,6 +2610,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   .yoga-controls{display:flex;gap:8px}
   .yoga-controls button{border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.75);color:#3B3A33;border-radius:12px;padding:10px 14px;font-size:13px;cursor:pointer}
   .yoga-controls button.yoga-primary{background:#7C8F7A;border-color:#7C8F7A;color:#fff}
+  .yoga-snd{border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.7);color:#3B3A33;border-radius:10px;padding:5px 9px;font-size:13px;cursor:pointer}
+  .yoga-snd.off{opacity:.38}
   .yoga-chips{display:flex;gap:6px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none;position:relative}
   .yoga-chips span{flex:none;font-size:11px;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.6);color:#8A877B;border:1px solid rgba(0,0,0,.06)}
   .yoga-chips span.on{background:#7C8F7A;color:#fff;border-color:#7C8F7A}
@@ -2644,11 +2646,11 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   // 아쉬탕가 프라이머리 시리즈 20분 요약 — 고정 순서(아쉬탕가의 특성), 총 약 19분 + 전환
   var STEPS = [
     { k: 'stand', n: '사마스티티', s: 'Samasthitih', t: 45, c: '매트 앞에 바로 서서 시선을 한 곳에 두고, 우짜이 호흡으로 숨을 고릅니다.' },
-    { k: 'downdog', n: '수리야 나마스카라 A · 1/3', s: 'Surya Namaskara A', t: 60, c: '들숨에 팔을 올리고 · 날숨에 전굴 · 들숨 반전굴 · 날숨 차투랑가 · 들숨 업독 · 다운독에서 5호흡.' },
-    { k: 'downdog', n: '수리야 나마스카라 A · 2/3', s: 'Surya Namaskara A', t: 60, c: '같은 흐름을 한 번 더 — 호흡이 동작을 끌고 가게 둡니다.' },
-    { k: 'downdog', n: '수리야 나마스카라 A · 3/3', s: 'Surya Namaskara A', t: 60, c: '마지막 라운드 — 다운독 5호흡에서 어깨와 등을 길게 폅니다.' },
-    { k: 'warrior', n: '수리야 나마스카라 B · 1/2', s: 'Surya Namaskara B', t: 90, c: '웃카타아사나로 시작해 양쪽 비라바드라아사나 A를 지나 다운독에서 5호흡.' },
-    { k: 'warrior', n: '수리야 나마스카라 B · 2/2', s: 'Surya Namaskara B', t: 90, c: '한 번 더 — 무릎이 발끝을 넘지 않게, 호흡은 끊기지 않게.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 1/3', s: 'Surya Namaskara A', t: 60, c: '들숨에 팔을 올리고 · 날숨에 전굴 · 들숨 반전굴 · 날숨 차투랑가 · 들숨 업독 · 다운독에서 5호흡.', v: '수리야 나마스카라 에이, 첫 번째 라운드.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 2/3', s: 'Surya Namaskara A', t: 60, c: '같은 흐름을 한 번 더 — 호흡이 동작을 끌고 가게 둡니다.', v: '두 번째 라운드. 호흡이 동작을 끌고 가게 두세요.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 3/3', s: 'Surya Namaskara A', t: 60, c: '마지막 라운드 — 다운독 5호흡에서 어깨와 등을 길게 폅니다.', v: '세 번째, 마지막 라운드.' },
+    { k: 'warrior', n: '수리야 나마스카라 B · 1/2', s: 'Surya Namaskara B', t: 90, c: '웃카타아사나로 시작해 양쪽 비라바드라아사나 A를 지나 다운독에서 5호흡.', v: '수리야 나마스카라 비, 첫 번째 라운드.' },
+    { k: 'warrior', n: '수리야 나마스카라 B · 2/2', s: 'Surya Namaskara B', t: 90, c: '한 번 더 — 무릎이 발끝을 넘지 않게, 호흡은 끊기지 않게.', v: '비, 마지막 라운드. 호흡은 끊기지 않게.' },
     { k: 'fold', n: '파당구쉬타아사나', s: 'Padangusthasana', t: 60, c: '선 전굴에서 엄지발가락을 잡고 5호흡. 무릎은 살짝 접어도 좋아요.' },
     { k: 'triangle', n: '트리코나아사나', s: 'Trikonasana', t: 90, c: '다리를 넓게 벌리고 삼각 자세 — 오른쪽 5호흡, 왼쪽 5호흡.' },
     { k: 'sideangle', n: '파르쉬바코나아사나', s: 'Parsvakonasana', t: 90, c: '무릎을 굽혀 옆구리를 손끝까지 길게 늘입니다 — 좌우 각 5호흡.' },
@@ -2656,7 +2658,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     { k: 'seated', n: '파스치모타나아사나', s: 'Paschimottanasana', t: 90, c: '앉은 전굴 — 날숨마다 상체를 조금씩 접습니다. 10호흡.' },
     { k: 'butterfly', n: '밧다 코나아사나', s: 'Baddha Konasana', t: 60, c: '발바닥을 맞대고 고관절을 부드럽게 엽니다 — 5호흡.' },
     { k: 'twist', n: '아르다 마첸드라아사나', s: 'Ardha Matsyendrasana', t: 90, c: '앉은 비틀기 — 날숨에 조금 더 감아줍니다. 좌우 각 5호흡.' },
-    { k: 'savasana', n: '사바아사나', s: 'Savasana', t: 180, c: '편히 누워 호흡도 내려놓습니다. 수고했어요.' }
+    { k: 'savasana', n: '사바아사나', s: 'Savasana', t: 180, c: '편히 누워 호흡도 내려놓습니다. 수고했어요.', v: '마지막 자세, 사바아사나. 편히 쉬세요.' }
   ];
   var TOTAL = STEPS.reduce(function (sum, st) { return sum + st.t; }, 0);
   var session = null;
@@ -2668,6 +2670,100 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   document.addEventListener('visibilitychange', function () { if (session && document.visibilityState === 'visible') requestWakeLock(); });
   function fmt(sec) { var m = Math.floor(sec / 60); var s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (error) {} }
+  // 사운드: 음악은 저작권 없는 생성 앰비언트(낮은 C 드론 화음), 음성은 기기 TTS를 낮은 피치로.
+  // 음성이 나올 땐 음악을 살짝 줄이고(더킹), 사바아사나에선 음악 자체를 가라앉힌다.
+  function sndPref(key) { try { return localStorage.getItem('logfit.yoga.' + key) !== 'off'; } catch (error) { return true; } }
+  function setSndPref(key, on) { try { localStorage.setItem('logfit.yoga.' + key, on ? 'on' : 'off'); } catch (error) {} }
+  var audio = { ctx: null, master: null, nodes: [], base: 1, musicOn: sndPref('music'), voiceOn: sndPref('voice') };
+  function rampMaster(target, secs) {
+    try {
+      if (!audio.master) return;
+      var now = audio.ctx.currentTime;
+      audio.master.gain.cancelScheduledValues(now);
+      audio.master.gain.setValueAtTime(audio.master.gain.value, now);
+      audio.master.gain.linearRampToValueAtTime(target, now + (secs || 1));
+    } catch (error) {}
+  }
+  function startMusic() {
+    if (!audio.musicOn || audio.master) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audio.ctx) audio.ctx = new AC();
+      if (audio.ctx.resume) audio.ctx.resume().catch(function () {});
+      var ctx = audio.ctx;
+      var master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+      var filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 620;
+      filter.connect(master);
+      [130.81, 196.0, 261.63].forEach(function (freq, i) {
+        var osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        osc.detune.value = (i - 1) * 4; // 미세한 디튠으로 따뜻한 울림
+        var gain = ctx.createGain();
+        gain.gain.value = i === 2 ? 0.012 : 0.024;
+        var lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.05 + i * 0.013; // 20초 안팎의 아주 느린 숨결
+        var lfoGain = ctx.createGain();
+        lfoGain.gain.value = i === 2 ? 0.005 : 0.009;
+        lfo.connect(lfoGain);
+        lfoGain.connect(gain.gain);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start();
+        lfo.start();
+        audio.nodes.push(osc, lfo);
+      });
+      audio.master = master;
+      audio.base = 1;
+      rampMaster(1, 4);
+    } catch (error) {}
+  }
+  function stopMusic() {
+    try {
+      if (!audio.master) return;
+      rampMaster(0, 1.2);
+      var nodes = audio.nodes, master = audio.master, ctx = audio.ctx;
+      audio.nodes = []; audio.master = null;
+      setTimeout(function () {
+        nodes.forEach(function (n) { try { n.stop(); } catch (error) {} });
+        try { master.disconnect(); } catch (error) {}
+      }, 1400);
+    } catch (error) {}
+  }
+  var koreanVoice = null;
+  function pickVoice() {
+    try {
+      var voices = window.speechSynthesis.getVoices();
+      koreanVoice = voices.filter(function (v) { return /^ko/i.test(v.lang); })[0] || null;
+    } catch (error) {}
+  }
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    pickVoice();
+    try { window.speechSynthesis.onvoiceschanged = pickVoice; } catch (error) {}
+  }
+  function speak(text) {
+    if (!audio.voiceOn || !text) return;
+    try {
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      var u = new SpeechSynthesisUtterance(text);
+      if (!koreanVoice) pickVoice();
+      if (koreanVoice) u.voice = koreanVoice;
+      u.lang = 'ko-KR';
+      u.rate = 0.85;  // 느리게
+      u.pitch = 0.7;  // 저음
+      rampMaster(audio.base * 0.35, 0.4);
+      u.onend = function () { rampMaster(audio.base, 0.8); };
+      u.onerror = function () { rampMaster(audio.base, 0.8); };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (error) {}
+  }
+  function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (error) {} }
   function recordSession(mins) {
     if (!session || session.recorded) return;
     session.recorded = true;
@@ -2686,6 +2782,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     document.body.style.overflow = session.prevOverflow || '';
     session = null;
     releaseWakeLock();
+    stopSpeech();
+    stopMusic();
   }
   function finish() {
     if (!session) return;
@@ -2705,6 +2803,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var bar = session.el.querySelector('.yoga-bar i');
     if (bar) bar.style.width = '100%';
     session.el.querySelector('[data-yoga-close]').onclick = close;
+    speak('나마스테. 오늘 수련을 마칩니다.');
   }
   function paintStep() {
     var st = STEPS[session.idx];
@@ -2728,6 +2827,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     session.idx += 1;
     session.remain = STEPS[session.idx].t;
     vibrate(150);
+    var st = STEPS[session.idx];
+    if (st.k === 'savasana') { audio.base = 0.45; rampMaster(audio.base, 3); }
+    speak(st.v || '다음은, ' + st.n.split(' · ')[0] + '.');
     paintStep();
   }
   function tick() {
@@ -2754,7 +2856,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       rain += '<i style="left:' + Math.round((i / 14) * 100 + (i % 3) * 2) + '%;animation-duration:' + (1.6 + (i % 5) * 0.3) + 's;animation-delay:' + ((i % 7) * 0.4) + 's"></i>';
     }
     el.innerHTML = '<div class="yoga-rain">' + rain + '</div>'
-      + '<div class="yoga-top"><strong>🧘 아쉬탕가 요약 수련</strong><span class="yoga-step-no"></span></div>'
+      + '<div class="yoga-top"><strong>🧘 아쉬탕가 요약 수련</strong><span class="yoga-step-no"></span>'
+      + '<button type="button" class="yoga-snd' + (audio.musicOn ? '' : ' off') + '" data-yoga-music title="음악">♪</button>'
+      + '<button type="button" class="yoga-snd' + (audio.voiceOn ? '' : ' off') + '" data-yoga-voice title="음성 안내">🗣</button></div>'
       + '<div class="yoga-bar"><i></i></div>'
       + '<div class="yoga-main"><div class="yoga-pose-icon"></div><div class="yoga-name"></div><span class="yoga-skt"></span><span class="yoga-cue"></span><span class="yoga-time"></span></div>'
       + '<div class="yoga-chips">' + STEPS.map(function (st) { return '<span>' + st.n.split(' · ')[0] + '</span>'; }).join('') + '</div>'
@@ -2765,10 +2869,33 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     document.body.style.overflow = 'hidden';
     requestWakeLock();
     paintStep();
+    startMusic();
+    speak('나마스테. 사마스티티. 호흡을 고르며 시작합니다.');
+    // iOS 등에서 자동 진입(#yoga) 시 오디오가 잠겨 있으면 첫 터치에서 깨운다
+    el.addEventListener('pointerdown', function () {
+      try { if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (error) {}
+      startMusic();
+    }, { once: true });
     session.timer = setInterval(tick, 1000);
+    el.querySelector('[data-yoga-music]').onclick = function () {
+      audio.musicOn = !audio.musicOn;
+      setSndPref('music', audio.musicOn);
+      this.classList.toggle('off', !audio.musicOn);
+      if (audio.musicOn) startMusic(); else stopMusic();
+    };
+    el.querySelector('[data-yoga-voice]').onclick = function () {
+      audio.voiceOn = !audio.voiceOn;
+      setSndPref('voice', audio.voiceOn);
+      this.classList.toggle('off', !audio.voiceOn);
+      if (!audio.voiceOn) stopSpeech();
+    };
     el.querySelector('[data-yoga-pause]').onclick = function () {
       session.paused = !session.paused;
       this.textContent = session.paused ? '▶ 계속' : '⏸ 잠시';
+      try {
+        if (audio.ctx) { if (session.paused) audio.ctx.suspend(); else audio.ctx.resume(); }
+      } catch (error) {}
+      if (session.paused) stopSpeech();
     };
     el.querySelector('[data-yoga-next]').onclick = nextStep;
     el.querySelector('[data-yoga-exit]').onclick = function () {
