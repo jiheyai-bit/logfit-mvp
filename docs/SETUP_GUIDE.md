@@ -22,7 +22,7 @@ npx serve .
 `오늘 점심 김치찌개, 저녁 요가 40분 했어` 같은 문장을 넣어 보세요.
 (AI 파싱 대신 내장 파서가 동작하고, AI 제안 카드·푸시·동기화는 이 모드에선 비활성입니다.)
 
-테스트 실행: 저장소 루트에서 `node --test tests/` — 47개 전부 통과해야 정상입니다.
+테스트 실행: 저장소 루트에서 `node --test tests/` — 50개 전부 통과해야 정상입니다.
 
 ---
 
@@ -107,7 +107,7 @@ npx wrangler secret put VAPID_PRIVATE_KEY   # 위에서 생성한 Private Key
 
 - **AI 카드가 안 떠요** → `ANTHROPIC_API_KEY` 시크릿 누락이 대부분. `npx wrangler secret list`로 3개가 다 있는지 확인.
 - **푸시가 안 와요** → iPhone은 반드시 "홈 화면에 추가"한 앱에서만 푸시가 됩니다(Safari 탭에선 안 옴). VAPID 공개키를 wrangler.toml과 index.html **두 곳** 다 바꿨는지도 확인.
-- **날씨가 우리 동네가 아니에요** → 현재 좌표가 서울(여의도)로 고정돼 있습니다. `worker/src/agent.js`의 `fetchWeather` 안 `latitude/longitude`를 본인 지역으로 바꾸고 재배포하세요.
+- **날씨가 우리 동네가 아니에요** → 앱의 **설정 탭 → 운동 프로필 카드의 날씨 위치**에서 지역을 고르고 저장하면 됩니다 (코드 수정·재배포 불필요). 목록에 없는 지역은 GitHub 이슈로 요청해 주세요.
 - **비용이 걱정돼요** → Cloudflare는 무료 티어로 충분하고, Claude API는 아침 제안 1회/일 + 주간 리포트 1회/주만 호출합니다. 재제안(시간 제약·저녁 변경)을 누를 때만 추가 1회씩.
 
 문제가 있으면 GitHub 이슈로 남겨 주세요.
