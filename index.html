@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b55</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b56</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2849,6 +2849,22 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       audio.master.gain.linearRampToValueAtTime(target, now + (secs || 1));
     } catch (error) {}
   }
+  // iOS 무음 스위치 대응: 무음 모드에서는 WebAudio가 통째로 묵음이 된다.
+  // 무음 WAV를 <audio>로 루프 재생해 오디오 세션을 '미디어 재생'으로 바꾸면 음악이 나온다.
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRhQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YfAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA=';
+  function ensureMediaSession() {
+    try {
+      if (!audio.unlockEl) {
+        var a = document.createElement('audio');
+        a.setAttribute('playsinline', '');
+        a.loop = true;
+        a.src = SILENT_WAV;
+        audio.unlockEl = a;
+      }
+      var p = audio.unlockEl.play && audio.unlockEl.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (error) {}
+  }
   function startMusic() {
     if (!audio.musicOn || audio.master) return;
     try {
@@ -2862,19 +2878,22 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       master.connect(ctx.destination);
       var filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 620;
+      filter.frequency.value = 900;
       filter.connect(master);
-      [130.81, 196.0, 261.63].forEach(function (freq, i) {
+      // 휴대폰 스피커는 ~300Hz 아래를 거의 재생하지 못해, 저음만으로는 "음악이 안 나오는" 것처럼
+      // 들린다. 중음역(G4·C5) 배음을 더하고 볼륨을 올려 아이폰 스피커에서도 은은하게 들리게 한다.
+      [[130.81, 0.02], [196.0, 0.028], [261.63, 0.028], [392.0, 0.02], [523.25, 0.011]].forEach(function (pair, i) {
+        var freq = pair[0];
         var osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.value = freq;
-        osc.detune.value = (i - 1) * 4; // 미세한 디튠으로 따뜻한 울림
+        osc.detune.value = (i - 2) * 3; // 미세한 디튠으로 따뜻한 울림
         var gain = ctx.createGain();
-        gain.gain.value = i === 2 ? 0.012 : 0.024;
+        gain.gain.value = pair[1];
         var lfo = ctx.createOscillator();
         lfo.frequency.value = 0.05 + i * 0.013; // 20초 안팎의 아주 느린 숨결
         var lfoGain = ctx.createGain();
-        lfoGain.gain.value = i === 2 ? 0.005 : 0.009;
+        lfoGain.gain.value = pair[1] * 0.38;
         lfo.connect(lfoGain);
         lfoGain.connect(gain.gain);
         osc.connect(gain);
@@ -2954,6 +2973,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     releaseWakeLock();
     stopSpeech();
     stopMusic();
+    try { if (audio.unlockEl) audio.unlockEl.pause(); } catch (error) {}
     clearYogaHash();
   }
   function finish() {
@@ -3042,11 +3062,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     document.body.style.overflow = 'hidden';
     requestWakeLock();
     paintStep();
+    ensureMediaSession();
     startMusic();
     speak('나마스테. 사마스티티. 호흡을 고르며 시작합니다.');
     // iOS 등에서 자동 진입(#yoga) 시 오디오가 잠겨 있으면 첫 터치에서 깨운다
     el.addEventListener('pointerdown', function () {
       try { if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (error) {}
+      ensureMediaSession();
       startMusic();
     }, { once: true });
     session.timer = setInterval(tick, 1000);
