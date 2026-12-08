@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b54</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b55</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2940,6 +2940,11 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       }]);
     } catch (error) {}
   }
+  // #yoga 해시는 1회용 입장권: 소비 즉시 지워서, iOS가 앱 상태를 복원하거나
+  // 새로고침될 때 수련 화면이 다시 튀어나오지 않게 한다.
+  function clearYogaHash() {
+    try { if (location.hash === '#yoga') history.replaceState(null, '', location.pathname + location.search); } catch (error) {}
+  }
   function close() {
     if (!session) return;
     clearInterval(session.timer);
@@ -2949,6 +2954,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     releaseWakeLock();
     stopSpeech();
     stopMusic();
+    clearYogaHash();
   }
   function finish() {
     if (!session) return;
@@ -3087,9 +3093,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       + '<span class="yoga-cue">지금 바로 시작할까요?<br>조용한 공간에서 매트를 펴 주세요.</span>'
       + '<div class="yoga-controls" style="justify-content:center;margin-top:12px"><button type="button" data-yoga-confirm-go>🧘 지금 시작하기</button><button type="button" data-yoga-confirm-later>나중에 할게요</button></div></div>';
     document.body.appendChild(el);
-    function clearHash() { try { if (location.hash === '#yoga') history.replaceState(null, '', location.pathname + location.search); } catch (error) {} }
+    clearYogaHash();
     el.querySelector('[data-yoga-confirm-go]').onclick = function () { el.remove(); start(); };
-    el.querySelector('[data-yoga-confirm-later]').onclick = function () { el.remove(); clearHash(); };
+    el.querySelector('[data-yoga-confirm-later]').onclick = function () { el.remove(); };
   }
   if (typeof window !== 'undefined') {
     window.LogFitYoga = { start: start, ask: ask, steps: STEPS };
