@@ -303,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b43</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b44</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -457,6 +457,13 @@ button{font-family:inherit;cursor:pointer}
       <section class="card">
         <div class="card-head"><div><h2>운동 프로필</h2><p class="sub">AI 코치와 기록 해석에 반영되는 평소 루틴</p></div></div>
         <label>평소 루틴<input id="logfit-profile-input" type="text" autocomplete="off" placeholder="예: 주 2~3일 요가 40분, 근력운동 1시간"></label>
+        <label>날씨 위치<select id="logfit-location-select">
+          <option value="">서울 여의도 (기본)</option>
+          <option value="37.7956,128.9070">강릉 경포</option>
+          <option value="35.1587,129.1604">부산 해운대</option>
+          <option value="33.4996,126.5312">제주</option>
+          <option value="36.3504,127.3845">대전</option>
+        </select></label>
         <div class="review-actions"><button type="button" class="secondary" id="logfit-profile-save-btn">프로필 저장</button></div>
         <p class="muted" id="logfit-profile-status"></p>
       </section>
@@ -2189,11 +2196,26 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var profileInput = document.getElementById('logfit-profile-input');
     var profileSave = document.getElementById('logfit-profile-save-btn');
     var profileStatus = document.getElementById('logfit-profile-status');
+    // 날씨 위치: 서버 설정(config.v1)이라 좌표만 바꾸면 다른 지역 사용자 사례로 동작한다.
+    var locationSelect = document.getElementById('logfit-location-select');
+    if (locationSelect && typeof window.logfitAgentFetch === 'function') {
+      window.logfitAgentFetch('/api/config', {}).then(function (result) {
+        var loc = result && result.config && result.config.location;
+        if (loc) locationSelect.value = loc.lat + ',' + loc.lon;
+      }).catch(function () {});
+    }
     if (profileInput && profileSave) {
       profileInput.value = loadProfile();
       profileSave.addEventListener('click', function () {
         try { localStorage.setItem(PROFILE_KEY, profileInput.value.trim()); } catch (error) {}
         if (profileStatus) profileStatus.textContent = '저장됨 · AI 코치가 다음 답변부터 반영해요.';
+        if (locationSelect && typeof window.logfitAgentFetch === 'function') {
+          var parts = locationSelect.value ? locationSelect.value.split(',') : null;
+          var name = locationSelect.options[locationSelect.selectedIndex].textContent.replace(' (기본)', '');
+          window.logfitAgentFetch('/api/config', { location: parts ? { name: name, lat: Number(parts[0]), lon: Number(parts[1]) } : null })
+            .then(function () { if (profileStatus) profileStatus.textContent = '저장됨 · 날씨 위치: ' + name + ' · 다음 제안부터 반영해요.'; })
+            .catch(function () {});
+        }
       });
     }
 
@@ -2313,7 +2335,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
-          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
+          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · ' + esc((w && w.location_name) || '서울') + ' ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
             + '<strong>' + esc(s.headline) + '</strong>'
             + '<span>' + esc(s.detail) + '</span>'
             + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')

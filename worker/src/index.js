@@ -116,13 +116,40 @@ export default {
     const isPushRoute = url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe' || url.pathname === '/api/push/test';
     const isRespondRoute = url.pathname === '/api/suggest/respond';
     const isOpsRoute = url.pathname === '/api/ops/failures';
-    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isOpsRoute) {
+    const isConfigRoute = url.pathname === '/api/config';
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isOpsRoute && !isConfigRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
     const token = request.headers.get('x-logfit-token');
     if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
       return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    // 서버 설정: 날씨 위치 — 좌표만 바꾸면 다른 지역 사용자 사례로 동작한다 (확장성).
+    if (isConfigRoute) {
+      let cfg = {};
+      try { cfg = JSON.parse((await env.LOGFIT_KV.get('config.v1')) || '{}'); } catch (error) { cfg = {}; }
+      if (request.method === 'POST') {
+        let body = {};
+        try { body = await request.json(); } catch (error) { return jsonResponse({ error: 'invalid_json' }, 400); }
+        if (body.location !== undefined) {
+          const loc = body.location;
+          const lat = Number(loc && loc.lat);
+          const lon = Number(loc && loc.lon);
+          if (loc === null) {
+            delete cfg.location; // 기본 위치(서울 여의도)로 복귀
+          } else if (Number.isFinite(lat) && lat >= -90 && lat <= 90 && Number.isFinite(lon) && lon >= -180 && lon <= 180) {
+            cfg.location = { name: String((loc && loc.name) || '사용자 지정').slice(0, 40), lat, lon };
+          } else {
+            return jsonResponse({ error: 'invalid_location' }, 400);
+          }
+          await env.LOGFIT_KV.put('config.v1', JSON.stringify(cfg));
+          // 위치가 바뀌면 오늘 제안 캐시를 지워 다음 요청이 새 위치 날씨로 생성되게 한다.
+          try { await env.LOGFIT_KV.delete('suggest.v2.' + kstToday()); } catch (error) {}
+        }
+      }
+      return jsonResponse({ config: cfg });
     }
 
     // 크론 실패 이력 조회 — 운영 증빙(지속가능성)용.

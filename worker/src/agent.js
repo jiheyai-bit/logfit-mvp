@@ -74,8 +74,22 @@ export async function handleAgentParse(body, env) {
 }
 
 // ───────────────────────── 대화형 코치 (tool use) ─────────────────────────
-async function fetchWeather(date) {
-  const url = 'https://api.open-meteo.com/v1/forecast?latitude=37.5283&longitude=126.9349'
+// 위치는 KV 설정(config.v1)에서 읽는다 — 좌표만 바꾸면 다른 지역 사용자로 동작한다 (확장성).
+const DEFAULT_LOCATION = { name: '서울 여의도', lat: 37.5283, lon: 126.9349 };
+export async function loadLocation(env) {
+  try {
+    const raw = await env.LOGFIT_KV.get('config.v1');
+    const cfg = raw ? JSON.parse(raw) : null;
+    const loc = cfg && cfg.location;
+    if (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon))) {
+      return { name: String(loc.name || '사용자 지정').slice(0, 40), lat: Number(loc.lat), lon: Number(loc.lon) };
+    }
+  } catch (error) {}
+  return DEFAULT_LOCATION;
+}
+async function fetchWeather(date, loc) {
+  const where = loc || DEFAULT_LOCATION;
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + where.lat + '&longitude=' + where.lon
     + '&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,windspeed_10m_max'
     + '&hourly=temperature_2m,precipitation_probability,windspeed_10m'
     + '&timezone=Asia%2FSeoul&start_date=' + date + '&end_date=' + date;
@@ -97,6 +111,7 @@ async function fetchWeather(date) {
   };
   return {
     date,
+    location_name: where.name,
     temp_min_c: daily.temperature_2m_min && daily.temperature_2m_min[0],
     temp_max_c: daily.temperature_2m_max && daily.temperature_2m_max[0],
     precipitation_probability_pct: daily.precipitation_probability_max && daily.precipitation_probability_max[0],
@@ -132,7 +147,7 @@ export async function handleAgentSuggest(body, env) {
   }
 
   let weather = null;
-  try { weather = await fetchWeather(today); } catch (error) {}
+  try { weather = await fetchWeather(today, await loadLocation(env)); } catch (error) {}
 
   const raw = await env.LOGFIT_KV.get('state.v1');
   const state = raw ? JSON.parse(raw) : {};
@@ -242,7 +257,7 @@ export async function runMorningSuggestion(env, today, sendPushToAll) {
   const s = result.body.suggestion;
   const w = s.weather;
   const weatherLine = w && w.temp_max_c != null
-    ? ' (서울 ' + Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ', 강수 ' + w.precipitation_probability_pct + '%' : '') + ')'
+    ? ' (' + (w.location_name || '서울') + ' ' + Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ', 강수 ' + w.precipitation_probability_pct + '%' : '') + ')'
     : '';
   // 실내 요가·스트레칭 제안이면 알림 탭 → 아바타 가이드 수련 화면(#yoga)으로 바로 연결
   const isYoga = /요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || ''));
@@ -287,11 +302,11 @@ export async function handleAgentCoach(body, env) {
 
   const getWeather = betaZodTool({
     name: 'get_weather',
-    description: '서울(여의도 인근)의 하루 날씨 예보를 조회한다. 오늘부터 7일 이내 날짜만 가능.',
+    description: '사용자가 설정한 위치의 하루 날씨 예보를 조회한다. 오늘부터 7일 이내 날짜만 가능.',
     inputSchema: z.object({ date: z.string().describe('YYYY-MM-DD') }),
     run: async (input) => {
       try {
-        return JSON.stringify(await fetchWeather(input.date));
+        return JSON.stringify(await fetchWeather(input.date, await loadLocation(env)));
       } catch (error) {
         return JSON.stringify({ error: '날씨 조회 실패: ' + String(error && error.message) });
       }
