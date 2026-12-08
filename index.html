@@ -209,6 +209,7 @@ button{font-family:inherit;cursor:pointer}
 .deleted-box summary{font-size:12px;color:var(--muted);cursor:pointer;padding:4px 0}
 .manage-row.deleted{opacity:.75;background:#FEF2F2;border-color:#FECACA;margin-top:8px}
 .manage-row .row-restore{height:34px;padding:0 12px;border:1px solid #86EFAC;border-radius:8px;background:#fff;color:#15803D;font-weight:700;font-size:12px;white-space:nowrap}
+.manage-more{width:100%;margin-top:6px;height:38px;border:1px dashed var(--line);border-radius:12px;background:#fff;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .today-chip .plan-complete{height:30px;padding:0 12px;border:0;border-radius:999px;background:#16A34A;color:#fff;font-weight:700;font-size:12px}
 .cal-windows{display:flex;flex-direction:column;gap:8px}
 .cal-slot{display:flex;justify-content:space-between;align-items:center;background:#F3F4F6;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
@@ -303,7 +304,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b39</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b46</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -445,7 +446,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="body-stats" data-logfit="body-stats"></div>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>학습된 선호</h2><p class="sub">Hermes 메모리</p></div></div>
+        <div class="card-head"><div><h2>학습된 선호</h2><p class="sub">제안 응답에서 학습한 나만의 규칙</p></div></div>
         <div class="mem" data-logfit="memory-rules"></div>
       </section>
       <section class="card">
@@ -457,11 +458,19 @@ button{font-family:inherit;cursor:pointer}
       <section class="card">
         <div class="card-head"><div><h2>운동 프로필</h2><p class="sub">AI 코치와 기록 해석에 반영되는 평소 루틴</p></div></div>
         <label>평소 루틴<input id="logfit-profile-input" type="text" autocomplete="off" placeholder="예: 주 2~3일 요가 40분, 근력운동 1시간"></label>
+        <label>날씨 위치<select id="logfit-location-select">
+          <option value="">서울 여의도 (기본)</option>
+          <option value="37.7956,128.9070">강릉 경포</option>
+          <option value="35.1587,129.1604">부산 해운대</option>
+          <option value="33.4996,126.5312">제주</option>
+          <option value="36.3504,127.3845">대전</option>
+        </select></label>
         <div class="review-actions"><button type="button" class="secondary" id="logfit-profile-save-btn">프로필 저장</button></div>
         <p class="muted" id="logfit-profile-status"></p>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>서버 동기화</h2><p class="sub">Cloudflare Worker로 기록·일정 동기화</p></div></div>
+        <p class="muted" style="margin:0 0 4px">앱만 체험할 때는 비워 두세요 (기록은 이 기기에만 저장돼요). AI 제안·푸시·동기화까지 쓰려면 저장소의 docs/SETUP_GUIDE.md 대로 내 서버를 만들고 그 토큰을 넣어주세요.</p>
         <label>서버 주소<input id="logfit-sync-endpoint" type="url" placeholder="비워두면 현재 도메인 사용" autocomplete="off"></label>
         <label>동기화 토큰<input id="logfit-sync-token" type="password" placeholder="SYNC_TOKEN 값" autocomplete="off"></label>
         <div class="review-actions">
@@ -1635,6 +1644,7 @@ button{font-family:inherit;cursor:pointer}
       if (window.LogFitRecords && typeof window.LogFitRecords.remove === 'function' && window.LogFitRecords.remove(btn.dataset.delRecord)) load();
     };
   }
+  var manageExpanded = false;
   function renderRecordManage(state) {
     var host = document.querySelector('[data-logfit="record-manage"]');
     if (!host) return;
@@ -1642,7 +1652,12 @@ button{font-family:inherit;cursor:pointer}
     if (host.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     var list = (state.records || []).slice().sort(function (a, b) {
       return String(b.record_date || '').localeCompare(String(a.record_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    }).slice(0, 30);
+    }).slice(0, 100);
+    // 기본은 최근 7건만 — 기록이 쌓여도 화면이 한없이 길어지지 않게 하고, 나머지는 더 보기로 편다.
+    var shown = manageExpanded ? list : list.slice(0, 7);
+    var moreHtml = list.length > shown.length
+      ? '<button type="button" class="manage-more" data-manage-more>지난 기록 ' + (list.length - shown.length) + '건 더 보기</button>'
+      : (manageExpanded && list.length > 7 ? '<button type="button" class="manage-more" data-manage-less>최근 7건만 보기</button>' : '');
     // 최근 삭제: 소프트 삭제된 기록을 복원할 수 있게 보여준다 (localStorage 원본에서 읽음).
     var deletedList = [];
     try { deletedList = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).filter(function (r) { return r && r.deleted; }).slice(-10).reverse(); } catch (error) { deletedList = []; }
@@ -1653,11 +1668,15 @@ button{font-family:inherit;cursor:pointer}
         }).join('') + '</details>'
       : '';
     if (!list.length && !deletedList.length) { host.innerHTML = '<div class="empty">기록이 없어요.</div>'; return; }
-    host.innerHTML = list.map(function (r) {
+    host.innerHTML = shown.map(function (r) {
       return '<div class="manage-row" data-record-id="' + esc(r.id || '') + '"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(nameOf(r)) + '</span>'
         + (r.type === 'exercise' ? '<input class="m" type="number" min="0" inputmode="numeric" value="' + (r.duration_min == null ? '' : r.duration_min) + '" aria-label="운동 시간(분)"><span class="u">분</span>' : '')
         + '<button type="button" class="row-del" data-del-record="' + esc(r.id || '') + '">삭제</button></div>';
-    }).join('') + deletedHtml;
+    }).join('') + moreHtml + deletedHtml;
+    var moreBtn = host.querySelector('[data-manage-more]');
+    if (moreBtn) moreBtn.onclick = function () { manageExpanded = true; renderRecordManage(state); };
+    var lessBtn = host.querySelector('[data-manage-less]');
+    if (lessBtn) lessBtn.onclick = function () { manageExpanded = false; renderRecordManage(state); };
     host.querySelectorAll('[data-restore-record]').forEach(function (btn) {
       btn.onclick = function () {
         if (window.LogFitRecords && typeof window.LogFitRecords.restore === 'function' && window.LogFitRecords.restore(btn.dataset.restoreRecord)) load();
@@ -2189,11 +2208,26 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var profileInput = document.getElementById('logfit-profile-input');
     var profileSave = document.getElementById('logfit-profile-save-btn');
     var profileStatus = document.getElementById('logfit-profile-status');
+    // 날씨 위치: 서버 설정(config.v1)이라 좌표만 바꾸면 다른 지역 사용자 사례로 동작한다.
+    var locationSelect = document.getElementById('logfit-location-select');
+    if (locationSelect && typeof window.logfitAgentFetch === 'function') {
+      window.logfitAgentFetch('/api/config', {}).then(function (result) {
+        var loc = result && result.config && result.config.location;
+        if (loc) locationSelect.value = loc.lat + ',' + loc.lon;
+      }).catch(function () {});
+    }
     if (profileInput && profileSave) {
       profileInput.value = loadProfile();
       profileSave.addEventListener('click', function () {
         try { localStorage.setItem(PROFILE_KEY, profileInput.value.trim()); } catch (error) {}
         if (profileStatus) profileStatus.textContent = '저장됨 · AI 코치가 다음 답변부터 반영해요.';
+        if (locationSelect && typeof window.logfitAgentFetch === 'function') {
+          var parts = locationSelect.value ? locationSelect.value.split(',') : null;
+          var name = locationSelect.options[locationSelect.selectedIndex].textContent.replace(' (기본)', '');
+          window.logfitAgentFetch('/api/config', { location: parts ? { name: name, lat: Number(parts[0]), lon: Number(parts[1]) } : null })
+            .then(function () { if (profileStatus) profileStatus.textContent = '저장됨 · 날씨 위치: ' + name + ' · 다음 제안부터 반영해요.'; })
+            .catch(function () {});
+        }
       });
     }
 
@@ -2313,7 +2347,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
-          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · 서울 ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
+          box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · ' + esc((w && w.location_name) || '서울') + ' ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
             + '<strong>' + esc(s.headline) + '</strong>'
             + '<span>' + esc(s.detail) + '</span>'
             + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')
@@ -2326,9 +2360,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
               + (s.time_label !== '저녁' ? '<button type="button" class="constraint-toggle" data-suggest-evening>🌙 ' + esc(s.time_label || '아침') + ' 말고 저녁에 할래요</button>' : '')
               + '<button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
               + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>')
+            // 실내 요가·스트레칭 제안이면 아바타 가이드 수련으로 바로 이어준다 (제안 → 실행 연결)
+            + (/요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || '')) ? '<div class="suggest-yoga"><button type="button" data-suggest-yoga>🧘 아바타와 아쉬탕가 20분 함께하기</button></div>' : '')
             + patternHtml(s);
           box.hidden = false;
           bindPattern(s);
+          var yogaBtn = box.querySelector('[data-suggest-yoga]');
+          if (yogaBtn) yogaBtn.onclick = function () { if (window.LogFitYoga) window.LogFitYoga.start(); };
           var evening = box.querySelector('[data-suggest-evening]');
           if (evening) evening.onclick = function () {
             evening.disabled = true; evening.textContent = '🌙 저녁 제안 만드는 중…';
@@ -2439,12 +2477,21 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     function show(report) {
       if (!report) return;
       var meta = report.stats ? '이번 주 ' + report.stats.days + '/' + report.stats.goal + '일 · ' + report.stats.minutes + '분 · Lv.' + report.stats.level + ' ' + report.stats.stage : '';
+      // 코치 효과 깔때기(제안 응답→수락→완료)와 WHO 권고 달성률 — 효과를 수치로 보여준다.
+      var coach = report.stats && report.stats.coach;
+      if (coach && coach.responded != null && coach.responded > 0) {
+        meta += '\n🤝 제안 응답 ' + coach.responded + '건 → 수락 ' + coach.accepted + '건 → 완료 ' + coach.accepted_completed + '건' + (coach.follow_rate_pct != null ? ' (실행률 ' + coach.follow_rate_pct + '%)' : '');
+      }
+      var who = report.stats && report.stats.who;
+      if (who && who.minutes != null) {
+        meta += '\n🌍 WHO 권고 주 150분 중 ' + who.minutes + '분 (' + who.pct + '%)';
+      }
       if (sub) sub.textContent = (report.week_start || '') + ' 주 · ' + new Date(report.generated_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' 생성';
       var node = document.createElement('div');
       node.className = 'ai-bubble coach';
       node.style.maxWidth = '100%';
       node.textContent = report.text;
-      body.innerHTML = meta ? '<p class="muted" style="margin:0 0 8px">' + meta.replace(/</g, '&lt;') + '</p>' : '';
+      body.innerHTML = meta ? '<p class="muted" style="margin:0 0 8px;white-space:pre-line">' + meta.replace(/</g, '&lt;') + '</p>' : '';
       body.appendChild(node);
     }
 
@@ -2578,5 +2625,343 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
 })();
 </script>
 
+<!-- 비 오는 날 실내 수련 모드: 아쉬탕가 요약 20분을 아바타(구름 닷)와 함께 진행하는 가이드 화면.
+     실제 수련 중엔 손을 쓸 수 없으므로 홀드 버튼 없이 호흡 수 기준 자동 진행. 완료하면 운동 기록에 자동 저장. -->
+<style>
+  .yoga-overlay{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:linear-gradient(180deg,#E8EDEA 0%,#F2EFE6 60%,#EFEAE0 100%);color:#3B3A33;overflow:hidden}
+  .yoga-rain{position:absolute;inset:0;pointer-events:none;opacity:.35;overflow:hidden}
+  .yoga-rain i{position:absolute;top:-14%;width:1px;height:13%;background:linear-gradient(180deg,rgba(110,130,145,0),rgba(110,130,145,.55));animation:yogaRain linear infinite}
+  @keyframes yogaRain{to{transform:translateY(960%)}}
+  .yoga-top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px;position:relative}
+  .yoga-top strong{font-size:14px;letter-spacing:.4px}
+  .yoga-step-no{margin-left:auto;font-size:12px;color:#8A877B;font-variant-numeric:tabular-nums}
+  .yoga-bar{height:4px;margin:0 16px;border-radius:2px;background:rgba(0,0,0,.08);overflow:hidden;position:relative}
+  .yoga-bar i{display:block;height:100%;width:0;background:#7C8F7A;transition:width .6s ease}
+  .yoga-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 20px;text-align:center;position:relative}
+  .yoga-pose-icon{width:104px;height:104px;color:#4A4A40}
+  .yoga-pose-icon svg{width:100%;height:100%}
+  .yoga-name{font-size:21px;font-weight:700}
+  .yoga-skt{font-size:13px;color:#8A877B;font-style:italic}
+  .yoga-cue{font-size:14px;line-height:1.6;color:#5A594E;max-width:340px;min-height:3.2em}
+  .yoga-time{font-variant-numeric:tabular-nums;font-size:16px;color:#7C8F7A;font-weight:700}
+  .yoga-bottom{display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 16px;gap:10px;position:relative}
+  .yoga-avatar{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .yoga-avatar svg{width:88px;height:auto;transition:transform 4.6s ease-in-out;transform-origin:50% 92%}
+  .yoga-avatar.inhale svg{transform:scale(1.09)}
+  .yoga-breath{font-size:12px;color:#8A877B;min-height:1.2em}
+  .yoga-mat{width:100px;height:9px;border-radius:5px;background:#CBD5C0;margin-top:-5px}
+  .yoga-controls{display:flex;gap:8px}
+  .yoga-controls button{border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.75);color:#3B3A33;border-radius:12px;padding:10px 14px;font-size:13px;cursor:pointer}
+  .yoga-controls button.yoga-primary{background:#7C8F7A;border-color:#7C8F7A;color:#fff}
+  .yoga-snd{border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.7);color:#3B3A33;border-radius:10px;padding:5px 9px;font-size:13px;cursor:pointer}
+  .yoga-snd.off{opacity:.38}
+  .yoga-chips{display:flex;gap:6px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none;position:relative}
+  .yoga-chips span{flex:none;font-size:11px;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.6);color:#8A877B;border:1px solid rgba(0,0,0,.06)}
+  .yoga-chips span.on{background:#7C8F7A;color:#fff;border-color:#7C8F7A}
+  .yoga-done-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+  @media (prefers-reduced-motion: reduce){.yoga-rain{display:none}.yoga-avatar svg{transition:none}}
+  .suggest-yoga{margin-top:8px}
+  .suggest-yoga button{display:inline-flex;align-items:center;gap:6px;border:1px solid #CBD5C0;background:#F2F5EE;color:#4F6150;border-radius:12px;padding:9px 13px;font-size:13px;cursor:pointer}
+</style>
+<script>
+(function () {
+  'use strict';
+  function kstToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); }
+  // 자세 픽토그램: 선화 스틱피겨 (레퍼런스의 아이콘 스타일)
+  var ICON_BODY = {
+    stand: '<circle cx="32" cy="10" r="4.5"/><path d="M32 15 V40 M32 22 L25 36 M32 22 L39 36 M32 40 L27 56 M32 40 L37 56"/>',
+    downdog: '<circle cx="17" cy="45" r="4"/><path d="M12 52 L33 22 L52 52"/>',
+    warrior: '<circle cx="30" cy="10" r="4.5"/><path d="M30 15 V34 M30 20 L24 8 M30 20 L36 8 M30 34 L20 44 L20 56 M30 34 L46 54"/>',
+    fold: '<circle cx="22" cy="46" r="4"/><path d="M38 20 V56 M38 20 L24 40 M24 40 L28 54"/>',
+    triangle: '<circle cx="47" cy="19" r="4"/><path d="M18 56 L30 34 M42 56 L30 34 M30 34 L44 24 M40 27 L42 44 M40 25 L34 10"/>',
+    sideangle: '<circle cx="12" cy="21" r="4"/><path d="M46 56 L30 38 M30 38 L20 44 L18 56 M30 38 L16 26"/>',
+    wide: '<circle cx="32" cy="51" r="4"/><path d="M16 56 L32 28 L48 56 M32 28 V46"/>',
+    seated: '<circle cx="38" cy="37" r="4"/><path d="M16 50 L52 50 M16 50 L34 36 M34 36 L48 46"/>',
+    butterfly: '<circle cx="32" cy="12" r="4.5"/><path d="M32 17 V36 M32 36 L20 44 L32 50 M32 36 L44 44 L32 50"/>',
+    twist: '<circle cx="30" cy="12" r="4.5"/><path d="M30 17 V44 M18 50 H44 M38 50 V36 M30 26 L40 34"/>',
+    savasana: '<circle cx="54" cy="45" r="4.5"/><path d="M8 46 H48"/>'
+  };
+  function poseIcon(key) {
+    return '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_BODY[key] || ICON_BODY.stand) + '</svg>';
+  }
+  // 구름 닷(시안 B)이 매트 위에서 호흡 페이서 역할 — 눈을 감고 함께 수련 중
+  var CLOUD_SVG = '<svg viewBox="22 28 106 74" aria-hidden="true"><path d="M44 96 Q28 96 28 80 Q28 67 41 64 Q42 48 58 46 Q63 33 75 34 Q87 33 92 46 Q108 48 109 64 Q122 67 122 80 Q122 96 106 96 Z" fill="#F4F1E8" stroke="#C9C2B2" stroke-width="2.5"/><path d="M60 74 q4 3 8 0 M84 74 q4 3 8 0" fill="none" stroke="#2A2A2A" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  // 아쉬탕가 프라이머리 시리즈 20분 요약 — 고정 순서(아쉬탕가의 특성), 총 약 19분 + 전환
+  var STEPS = [
+    { k: 'stand', n: '사마스티티', s: 'Samasthitih', t: 45, c: '매트 앞에 바로 서서 시선을 한 곳에 두고, 우짜이 호흡으로 숨을 고릅니다.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 1/3', s: 'Surya Namaskara A', t: 60, c: '들숨에 팔을 올리고 · 날숨에 전굴 · 들숨 반전굴 · 날숨 차투랑가 · 들숨 업독 · 다운독에서 5호흡.', v: '수리야 나마스카라 에이, 첫 번째 라운드.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 2/3', s: 'Surya Namaskara A', t: 60, c: '같은 흐름을 한 번 더 — 호흡이 동작을 끌고 가게 둡니다.', v: '두 번째 라운드. 호흡이 동작을 끌고 가게 두세요.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 3/3', s: 'Surya Namaskara A', t: 60, c: '마지막 라운드 — 다운독 5호흡에서 어깨와 등을 길게 폅니다.', v: '세 번째, 마지막 라운드.' },
+    { k: 'warrior', n: '수리야 나마스카라 B · 1/2', s: 'Surya Namaskara B', t: 90, c: '웃카타아사나로 시작해 양쪽 비라바드라아사나 A를 지나 다운독에서 5호흡.', v: '수리야 나마스카라 비, 첫 번째 라운드.' },
+    { k: 'warrior', n: '수리야 나마스카라 B · 2/2', s: 'Surya Namaskara B', t: 90, c: '한 번 더 — 무릎이 발끝을 넘지 않게, 호흡은 끊기지 않게.', v: '비, 마지막 라운드. 호흡은 끊기지 않게.' },
+    { k: 'fold', n: '파당구쉬타아사나', s: 'Padangusthasana', t: 60, c: '선 전굴에서 엄지발가락을 잡고 5호흡. 무릎은 살짝 접어도 좋아요.' },
+    { k: 'triangle', n: '트리코나아사나', s: 'Trikonasana', t: 90, c: '다리를 넓게 벌리고 삼각 자세 — 오른쪽 5호흡, 왼쪽 5호흡.' },
+    { k: 'sideangle', n: '파르쉬바코나아사나', s: 'Parsvakonasana', t: 90, c: '무릎을 굽혀 옆구리를 손끝까지 길게 늘입니다 — 좌우 각 5호흡.' },
+    { k: 'wide', n: '프라사리타 파도타나아사나', s: 'Prasarita Padottanasana', t: 60, c: '다리를 넓게 벌려 전굴, 정수리를 바닥 쪽으로 — 5호흡.' },
+    { k: 'seated', n: '파스치모타나아사나', s: 'Paschimottanasana', t: 90, c: '앉은 전굴 — 날숨마다 상체를 조금씩 접습니다. 10호흡.' },
+    { k: 'butterfly', n: '밧다 코나아사나', s: 'Baddha Konasana', t: 60, c: '발바닥을 맞대고 고관절을 부드럽게 엽니다 — 5호흡.' },
+    { k: 'twist', n: '아르다 마첸드라아사나', s: 'Ardha Matsyendrasana', t: 90, c: '앉은 비틀기 — 날숨에 조금 더 감아줍니다. 좌우 각 5호흡.' },
+    { k: 'savasana', n: '사바아사나', s: 'Savasana', t: 180, c: '편히 누워 호흡도 내려놓습니다. 수고했어요.', v: '마지막 자세, 사바아사나. 편히 쉬세요.' }
+  ];
+  var TOTAL = STEPS.reduce(function (sum, st) { return sum + st.t; }, 0);
+  var session = null;
+  var wakeLock = null;
+  function requestWakeLock() {
+    try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {}); } catch (error) {}
+  }
+  function releaseWakeLock() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (error) {} }
+  document.addEventListener('visibilitychange', function () { if (session && document.visibilityState === 'visible') requestWakeLock(); });
+  function fmt(sec) { var m = Math.floor(sec / 60); var s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (error) {} }
+  // 사운드: 음악은 저작권 없는 생성 앰비언트(낮은 C 드론 화음), 음성은 기기 TTS를 낮은 피치로.
+  // 음성이 나올 땐 음악을 살짝 줄이고(더킹), 사바아사나에선 음악 자체를 가라앉힌다.
+  function sndPref(key) { try { return localStorage.getItem('logfit.yoga.' + key) !== 'off'; } catch (error) { return true; } }
+  function setSndPref(key, on) { try { localStorage.setItem('logfit.yoga.' + key, on ? 'on' : 'off'); } catch (error) {} }
+  var audio = { ctx: null, master: null, nodes: [], base: 1, musicOn: sndPref('music'), voiceOn: sndPref('voice') };
+  function rampMaster(target, secs) {
+    try {
+      if (!audio.master) return;
+      var now = audio.ctx.currentTime;
+      audio.master.gain.cancelScheduledValues(now);
+      audio.master.gain.setValueAtTime(audio.master.gain.value, now);
+      audio.master.gain.linearRampToValueAtTime(target, now + (secs || 1));
+    } catch (error) {}
+  }
+  function startMusic() {
+    if (!audio.musicOn || audio.master) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audio.ctx) audio.ctx = new AC();
+      if (audio.ctx.resume) audio.ctx.resume().catch(function () {});
+      var ctx = audio.ctx;
+      var master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+      var filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 620;
+      filter.connect(master);
+      [130.81, 196.0, 261.63].forEach(function (freq, i) {
+        var osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        osc.detune.value = (i - 1) * 4; // 미세한 디튠으로 따뜻한 울림
+        var gain = ctx.createGain();
+        gain.gain.value = i === 2 ? 0.012 : 0.024;
+        var lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.05 + i * 0.013; // 20초 안팎의 아주 느린 숨결
+        var lfoGain = ctx.createGain();
+        lfoGain.gain.value = i === 2 ? 0.005 : 0.009;
+        lfo.connect(lfoGain);
+        lfoGain.connect(gain.gain);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start();
+        lfo.start();
+        audio.nodes.push(osc, lfo);
+      });
+      audio.master = master;
+      audio.base = 1;
+      rampMaster(1, 4);
+    } catch (error) {}
+  }
+  function stopMusic() {
+    try {
+      if (!audio.master) return;
+      rampMaster(0, 1.2);
+      var nodes = audio.nodes, master = audio.master, ctx = audio.ctx;
+      audio.nodes = []; audio.master = null;
+      setTimeout(function () {
+        nodes.forEach(function (n) { try { n.stop(); } catch (error) {} });
+        try { master.disconnect(); } catch (error) {}
+      }, 1400);
+    } catch (error) {}
+  }
+  var koreanVoice = null;
+  function pickVoice() {
+    try {
+      var voices = window.speechSynthesis.getVoices();
+      koreanVoice = voices.filter(function (v) { return /^ko/i.test(v.lang); })[0] || null;
+    } catch (error) {}
+  }
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    pickVoice();
+    try { window.speechSynthesis.onvoiceschanged = pickVoice; } catch (error) {}
+  }
+  function speak(text) {
+    if (!audio.voiceOn || !text) return;
+    try {
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      var u = new SpeechSynthesisUtterance(text);
+      if (!koreanVoice) pickVoice();
+      if (koreanVoice) u.voice = koreanVoice;
+      u.lang = 'ko-KR';
+      u.rate = 0.85;  // 느리게
+      u.pitch = 0.7;  // 저음
+      rampMaster(audio.base * 0.35, 0.4);
+      u.onend = function () { rampMaster(audio.base, 0.8); };
+      u.onerror = function () { rampMaster(audio.base, 0.8); };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (error) {}
+  }
+  function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (error) {} }
+  function recordSession(mins) {
+    if (!session || session.recorded) return;
+    session.recorded = true;
+    try {
+      if (window.LogFitRecords) window.LogFitRecords.saveConfirmed([{
+        type: 'exercise', exercise_type: '요가', item: '아쉬탕가 요약 수련',
+        raw_text: '아쉬탕가 요약 ' + mins + '분 (아바타 가이드 수련)',
+        record_date: kstToday(), duration_min: mins, completion: 'completed'
+      }]);
+    } catch (error) {}
+  }
+  function close() {
+    if (!session) return;
+    clearInterval(session.timer);
+    if (session.el && session.el.parentNode) session.el.parentNode.removeChild(session.el);
+    document.body.style.overflow = session.prevOverflow || '';
+    session = null;
+    releaseWakeLock();
+    stopSpeech();
+    stopMusic();
+  }
+  function finish() {
+    if (!session) return;
+    clearInterval(session.timer);
+    var mins = Math.max(1, Math.round(session.elapsed / 60));
+    // "다음 자세"로 눌러보기만 한 둘러보기(5분 미만)는 기록하지 않는다 — 1분짜리 가짜 기록 방지.
+    var tooShort = session.elapsed < 300;
+    if (!tooShort) recordSession(mins);
+    vibrate([120, 80, 120]);
+    var main = session.el.querySelector('.yoga-main');
+    if (main) main.innerHTML = '<div class="yoga-done-wrap"><div class="yoga-avatar">' + CLOUD_SVG + '<div class="yoga-mat"></div></div>'
+      + '<div class="yoga-name">수련 완료 🙏</div>'
+      + '<span class="yoga-cue">' + (tooShort ? '둘러보기였나요? 5분 미만이라 기록하지 않았어요.' : '약 ' + mins + '분 · 운동 기록에 저장했어요. 아바타 성장에도 반영돼요.') + '</span>'
+      + '<div class="yoga-controls"><button type="button" class="yoga-primary" data-yoga-close>닫기</button></div></div>';
+    var bottom = session.el.querySelector('.yoga-bottom');
+    if (bottom) bottom.innerHTML = '';
+    var chips = session.el.querySelector('.yoga-chips');
+    if (chips) chips.querySelectorAll('span').forEach(function (chip) { chip.classList.add('on'); });
+    var bar = session.el.querySelector('.yoga-bar i');
+    if (bar) bar.style.width = '100%';
+    session.el.querySelector('[data-yoga-close]').onclick = close;
+    speak('나마스테. 오늘 수련을 마칩니다.');
+  }
+  function paintStep() {
+    var st = STEPS[session.idx];
+    session.el.querySelector('.yoga-step-no').textContent = (session.idx + 1) + ' / ' + STEPS.length;
+    session.el.querySelector('.yoga-pose-icon').innerHTML = poseIcon(st.k);
+    session.el.querySelector('.yoga-name').textContent = st.n;
+    session.el.querySelector('.yoga-skt').textContent = st.s;
+    session.el.querySelector('.yoga-cue').textContent = st.c;
+    session.el.querySelector('.yoga-time').textContent = fmt(session.remain);
+    var done = 0;
+    for (var i = 0; i < session.idx; i += 1) done += STEPS[i].t;
+    session.el.querySelector('.yoga-bar i').style.width = Math.round(((done + (st.t - session.remain)) / TOTAL) * 100) + '%';
+    session.el.querySelectorAll('.yoga-chips span').forEach(function (chip, index) {
+      chip.classList.toggle('on', index === session.idx);
+      if (index === session.idx && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    });
+  }
+  function nextStep() {
+    if (!session) return;
+    if (session.idx >= STEPS.length - 1) { finish(); return; }
+    session.idx += 1;
+    session.remain = STEPS[session.idx].t;
+    vibrate(150);
+    var st = STEPS[session.idx];
+    if (st.k === 'savasana') { audio.base = 0.45; rampMaster(audio.base, 3); }
+    speak(st.v || '다음은, ' + st.n.split(' · ')[0] + '.');
+    paintStep();
+  }
+  function tick() {
+    if (!session || session.paused) return;
+    session.elapsed += 1;
+    session.remain -= 1;
+    // 호흡 페이서: 5초 들숨 · 5초 날숨 (우짜이 호흡 페이스)
+    var inhale = Math.floor(session.elapsed / 5) % 2 === 0;
+    var avatar = session.el.querySelector('.yoga-avatar');
+    avatar.classList.toggle('inhale', inhale);
+    session.el.querySelector('.yoga-breath').textContent = STEPS[session.idx].k === 'savasana' ? '…' : (inhale ? '들숨 ○' : '날숨 ●');
+    if (session.remain <= 0) { nextStep(); return; }
+    session.el.querySelector('.yoga-time').textContent = fmt(session.remain);
+    var done = 0;
+    for (var i = 0; i < session.idx; i += 1) done += STEPS[i].t;
+    session.el.querySelector('.yoga-bar i').style.width = Math.round(((done + (STEPS[session.idx].t - session.remain)) / TOTAL) * 100) + '%';
+  }
+  function start() {
+    if (session) return;
+    var el = document.createElement('div');
+    el.className = 'yoga-overlay';
+    var rain = '';
+    for (var i = 0; i < 14; i += 1) {
+      rain += '<i style="left:' + Math.round((i / 14) * 100 + (i % 3) * 2) + '%;animation-duration:' + (1.6 + (i % 5) * 0.3) + 's;animation-delay:' + ((i % 7) * 0.4) + 's"></i>';
+    }
+    el.innerHTML = '<div class="yoga-rain">' + rain + '</div>'
+      + '<div class="yoga-top"><strong>🧘 아쉬탕가 요약 수련</strong><span class="yoga-step-no"></span>'
+      + '<button type="button" class="yoga-snd' + (audio.musicOn ? '' : ' off') + '" data-yoga-music title="음악">♪</button>'
+      + '<button type="button" class="yoga-snd' + (audio.voiceOn ? '' : ' off') + '" data-yoga-voice title="음성 안내">🗣</button></div>'
+      + '<div class="yoga-bar"><i></i></div>'
+      + '<div class="yoga-main"><div class="yoga-pose-icon"></div><div class="yoga-name"></div><span class="yoga-skt"></span><span class="yoga-cue"></span><span class="yoga-time"></span></div>'
+      + '<div class="yoga-chips">' + STEPS.map(function (st) { return '<span>' + st.n.split(' · ')[0] + '</span>'; }).join('') + '</div>'
+      + '<div class="yoga-bottom"><div class="yoga-avatar">' + CLOUD_SVG + '<div class="yoga-mat"></div><span class="yoga-breath"></span></div>'
+      + '<div class="yoga-controls"><button type="button" data-yoga-pause>⏸ 잠시</button><button type="button" data-yoga-next>다음 자세</button><button type="button" data-yoga-exit>종료</button></div></div>';
+    document.body.appendChild(el);
+    session = { el: el, idx: 0, remain: STEPS[0].t, elapsed: 0, paused: false, recorded: false, prevOverflow: document.body.style.overflow, timer: null };
+    document.body.style.overflow = 'hidden';
+    requestWakeLock();
+    paintStep();
+    startMusic();
+    speak('나마스테. 사마스티티. 호흡을 고르며 시작합니다.');
+    // iOS 등에서 자동 진입(#yoga) 시 오디오가 잠겨 있으면 첫 터치에서 깨운다
+    el.addEventListener('pointerdown', function () {
+      try { if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (error) {}
+      startMusic();
+    }, { once: true });
+    session.timer = setInterval(tick, 1000);
+    el.querySelector('[data-yoga-music]').onclick = function () {
+      audio.musicOn = !audio.musicOn;
+      setSndPref('music', audio.musicOn);
+      this.classList.toggle('off', !audio.musicOn);
+      if (audio.musicOn) startMusic(); else stopMusic();
+    };
+    el.querySelector('[data-yoga-voice]').onclick = function () {
+      audio.voiceOn = !audio.voiceOn;
+      setSndPref('voice', audio.voiceOn);
+      this.classList.toggle('off', !audio.voiceOn);
+      if (!audio.voiceOn) stopSpeech();
+    };
+    el.querySelector('[data-yoga-pause]').onclick = function () {
+      session.paused = !session.paused;
+      this.textContent = session.paused ? '▶ 계속' : '⏸ 잠시';
+      try {
+        if (audio.ctx) { if (session.paused) audio.ctx.suspend(); else audio.ctx.resume(); }
+      } catch (error) {}
+      if (session.paused) stopSpeech();
+    };
+    el.querySelector('[data-yoga-next]').onclick = nextStep;
+    el.querySelector('[data-yoga-exit]').onclick = function () {
+      // 5분 이상 수련했으면 부분 기록을 제안한다 (아예 안 한 것과 구분)
+      if (session.elapsed >= 300) {
+        var mins = Math.round(session.elapsed / 60);
+        if (window.confirm('지금까지 약 ' + mins + '분 수련했어요. 기록하고 종료할까요?')) recordSession(mins);
+      }
+      close();
+    };
+  }
+  if (typeof window !== 'undefined') {
+    window.LogFitYoga = { start: start, steps: STEPS };
+    // 데모·테스트용 직접 진입: https://logfit.jiheylab.com/#yoga
+    var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') start(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromHash);
+    else openFromHash();
+    // 앱이 이미 열려 있을 때 알림 탭으로 #yoga 해시만 바뀌는 경우도 처리
+    window.addEventListener('hashchange', openFromHash);
+  }
+})();
+</script>
 </body>
 </html>
