@@ -210,6 +210,9 @@ button{font-family:inherit;cursor:pointer}
 .manage-row.deleted{opacity:.75;background:#FEF2F2;border-color:#FECACA;margin-top:8px}
 .manage-row .row-restore{height:34px;padding:0 12px;border:1px solid #86EFAC;border-radius:8px;background:#fff;color:#15803D;font-weight:700;font-size:12px;white-space:nowrap}
 .manage-more{width:100%;margin-top:6px;height:38px;border:1px dashed var(--line);border-radius:12px;background:#fff;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.body-input{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.body-input input{flex:1 1 84px;min-width:0;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:13px}
+.body-input button{flex:0 0 auto;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .today-chip .plan-complete{height:30px;padding:0 12px;border:0;border-radius:999px;background:#16A34A;color:#fff;font-weight:700;font-size:12px}
 .cal-windows{display:flex;flex-direction:column;gap:8px}
 .cal-slot{display:flex;justify-content:space-between;align-items:center;background:#F3F4F6;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
@@ -304,7 +307,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b47</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b48</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -604,9 +607,9 @@ button{font-family:inherit;cursor:pointer}
         status: input.status || completion
       };
       if (normalized.duration_min !== null && (!Number.isFinite(normalized.duration_min) || normalized.duration_min < 0)) normalized.duration_min = null;
-      if (!['meal', 'exercise', 'rest'].includes(normalized.type)) normalized.type = 'meal';
-      // 계획 연결·사진 OCR 부가 정보는 저장 시 유실되지 않게 통과시킨다.
-      ['linked_schedule_id', 'body_part', 'distance_km', 'pace_sec_per_km', 'note', 'source', 'deleted', 'deleted_at', 'updated_at'].forEach(function (field) {
+      if (!['meal', 'exercise', 'rest', 'body'].includes(normalized.type)) normalized.type = 'meal';
+      // 계획 연결·사진 OCR·신체 기록 부가 정보는 저장 시 유실되지 않게 통과시킨다.
+      ['linked_schedule_id', 'body_part', 'distance_km', 'pace_sec_per_km', 'note', 'source', 'deleted', 'deleted_at', 'updated_at', 'weight_kg', 'body_fat_pct', 'muscle_kg'].forEach(function (field) {
         if (input[field] !== undefined && input[field] !== null) normalized[field] = input[field];
       });
       return normalized;
@@ -624,6 +627,22 @@ button{font-family:inherit;cursor:pointer}
       pieces.forEach(function (piece) {
         var period = piece.match(/^(?:(?:오늘|어제|그저께|그제)\s*)?(아침|점심|저녁|간식)(?:에|은|는|으로)?\s*/);
         var lower = piece;
+        // 신체 기록: "체중 55.2kg 체지방 28% 근육량 23kg" — body 타입으로 저장해 나의 변화 카드에 반영.
+        if (/(체중|몸무게|체지방|근육량|인바디)/.test(piece)) {
+          var weightMatch = piece.match(/(?:체중|몸무게)\s*(\d+(?:\.\d+)?)/) || (/(체중|몸무게)/.test(piece) ? piece.match(/(\d+(?:\.\d+)?)\s*(?:kg|키로|킬로)/) : null);
+          var fatMatch = piece.match(/체지방(?:률|율)?\s*(\d+(?:\.\d+)?)/);
+          var muscleMatch = piece.match(/근육(?:량)?\s*(\d+(?:\.\d+)?)/);
+          if (weightMatch || fatMatch || muscleMatch) {
+            records.push(normalizeLogFitRecord({
+              type: 'body', raw_text: rawText, source_fragment: piece, record_date: resolution.date, date_certainty: resolution.certainty,
+              item: '신체 기록', completion: resolution.certainty === 'uncertain' ? 'uncertain' : 'completed',
+              weight_kg: weightMatch ? Number(weightMatch[1]) : undefined,
+              body_fat_pct: fatMatch ? Number(fatMatch[1]) : undefined,
+              muscle_kg: muscleMatch ? Number(muscleMatch[1]) : undefined
+            }, created));
+            return;
+          }
+        }
         var isRest = /(휴식|쉬었|쉬어|푹\s*잤|휴식을)/.test(lower);
         var isExercise = /(운동|요가|걷기|걷고|달리기|러닝|조깅|수영|자전거|사이클|헬스|필라테스|근력|등산|줄넘기|animal\s*flow(?:\s*yoga)?|yoga|running|jogging|swimming|cycling|walking|pilates|strength|workout|exercise|hiking|jump\s*rope)/i.test(lower);
         var duration = piece.match(/(?:(\d+(?:\.\d+)?)\s*시간)(?:\s*(\d+(?:\.\d+)?)\s*분)?|(?<!시\s)(?<!시)(?<!\d)(\d+(?:\.\d+)?)\s*분/);
@@ -1379,9 +1398,17 @@ button{font-family:inherit;cursor:pointer}
     return fetch(bridge + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   };
   var emoji = function (activity, type) {
-    if (type === 'meal') return '🍚'; if (type === 'rest') return '😴';
+    if (type === 'meal') return '🍚'; if (type === 'rest') return '😴'; if (type === 'body') return '⚖️';
     if (/러닝|조깅|달리|유산소|running|jogging|\brun\b/i.test(String(activity || ''))) return '🏃‍♀️';
     if (/요가|yoga|필라테스|pilates/i.test(String(activity || ''))) return '🧘‍♀️'; return '💪';
+  };
+  // 신체 기록(body 타입)의 한 줄 요약: "체중 55.2kg · 체지방 28% · 근육량 23kg"
+  var bodyLabel = function (r) {
+    var parts = [];
+    if (r && r.weight_kg != null) parts.push('체중 ' + r.weight_kg + 'kg');
+    if (r && r.body_fat_pct != null) parts.push('체지방 ' + r.body_fat_pct + '%');
+    if (r && r.muscle_kg != null) parts.push('근육량 ' + r.muscle_kg + 'kg');
+    return parts.join(' · ') || '신체 기록';
   };
   // Icon and short name for a recorded workout, used when a day had no plan.
   function activityKind(name) { var n = String(name || ''); if (/근력|웨이트|strength|weight|상체|하체/i.test(n)) return ['💪', '근력']; if (/러닝|조깅|달리|유산소|running|jogging|\brun\b/i.test(n)) return ['🏃‍♀️', '러닝']; if (/요가|yoga|필라테스|pilates/i.test(n)) return ['🧘‍♀️', '요가']; return ['🏅', '운동']; }
@@ -1393,7 +1420,7 @@ button{font-family:inherit;cursor:pointer}
   var getEvents = function (s) { return (s.events || []).filter(function (e) { return e.event_type === 'decision_log'; }); };
   function uniqueEvents(state) { var seen = {}; return getEvents(state).filter(function (event) { var key = event.event_id || [event.event_type, event.occurred_at, JSON.stringify(event.metadata || {})].join('|'); if (seen[key]) return false; seen[key] = true; return true; }); }
   function renderStatus(state) { var events = uniqueEvents(state); var e = events.slice(-1)[0]; var n = e ? time(e.occurred_at) : '--:--'; var el = document.querySelector('[data-logfit="status"]'); if (el) el.textContent = 'LogFit 데이터 연결됨 · 판단 로그 ' + events.length + '건 · 마지막 판단 ' + n; var today = document.querySelector('[data-logfit="today"]'); if (today) today.textContent = dateLabel(new Date()); }
-  function renderAsk(state) { var box = document.querySelector('[data-logfit="ask-result"]'); var form = document.querySelector('.ask'); if (!form || form.dataset.bound) return; if (box) box.style.display = 'none'; form.dataset.bound = '1'; var input = document.getElementById('ask'); form.addEventListener('submit', function (ev) { ev.preventDefault(); if (!String(input.value || '').trim()) { if (box) box.style.display = 'none'; return; } var result = classifyLogFitInput(input.value); var records = parseLogFitSentence(input.value).records; if (!box) return; box.style.display = 'flex'; if (result.kind === 'request') { renderSuggestionPreview(input, box); return; } if (result.kind === 'plan_change') { renderPlanChangePreview(input, box); return; } if (result.kind === 'schedule') { renderPlanPreview(input, box); return; } if (!records.length) { renderAiParse(input, box); return; } box.innerHTML = '<span class="chip">코치 판별: ' + (result.kind === 'request' ? '요청 → 계획 체인' : result.kind === 'schedule' ? '일정' : '기록 ' + records.length + '건') + '</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + r.item : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : '휴식') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>'; var save = box.querySelector('.save'); if (save) save.onclick = function () { saveToLogFit(input, box, records); }; }); }
+  function renderAsk(state) { var box = document.querySelector('[data-logfit="ask-result"]'); var form = document.querySelector('.ask'); if (!form || form.dataset.bound) return; if (box) box.style.display = 'none'; form.dataset.bound = '1'; var input = document.getElementById('ask'); form.addEventListener('submit', function (ev) { ev.preventDefault(); if (!String(input.value || '').trim()) { if (box) box.style.display = 'none'; return; } var result = classifyLogFitInput(input.value); var records = parseLogFitSentence(input.value).records; if (!box) return; box.style.display = 'flex'; if (result.kind === 'request') { renderSuggestionPreview(input, box); return; } if (result.kind === 'plan_change') { renderPlanChangePreview(input, box); return; } if (result.kind === 'schedule') { renderPlanPreview(input, box); return; } if (!records.length) { renderAiParse(input, box); return; } box.innerHTML = '<span class="chip">코치 판별: ' + (result.kind === 'request' ? '요청 → 계획 체인' : result.kind === 'schedule' ? '일정' : '기록 ' + records.length + '건') + '</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + r.item : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : r.type === 'body' ? '신체 · ' + bodyLabel(r) : '휴식') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>'; var save = box.querySelector('.save'); if (save) save.onclick = function () { saveToLogFit(input, box, records); }; }); }
   // 규칙 기반 파서가 해석하지 못한 문장은 AI 에이전트(/api/agent/parse)가 이어받는다.
   function renderAiParse(input, box) {
     var fallbackMessage = '<span class="chip">코치 판별: 기록 없음</span><span>확인할 수 있는 기록이 없어요. 식사·운동·휴식을 구체적으로 적어 주세요.</span>';
@@ -1405,7 +1432,7 @@ button{font-family:inherit;cursor:pointer}
       .then(function (result) {
         var records = result && Array.isArray(result.records) ? result.records : [];
         if (!records.length) { box.innerHTML = '<span class="chip">AI 코치</span><span>' + esc((result && result.note) || '확인할 수 있는 기록이 없어요. 식사·운동·휴식을 구체적으로 적어 주세요.') + '</span>'; return; }
-        box.innerHTML = '<span class="chip">AI 해석: 기록 ' + records.length + '건</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + (r.item || '') : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : '휴식') + (r.completion === 'planned' ? ' (계획)' : '') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>';
+        box.innerHTML = '<span class="chip">AI 해석: 기록 ' + records.length + '건</span>' + records.map(function (r) { return '<span>' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(r.type === 'meal' ? '식사 · ' + (r.meal_period || '') + ' ' + (r.item || '') : r.type === 'exercise' ? '운동 · ' + (r.exercise_type || '운동') + (r.duration_min == null ? '' : ' ' + r.duration_min + '분') : r.type === 'body' ? '신체 · ' + bodyLabel(r) : '휴식') + (r.completion === 'planned' ? ' (계획)' : '') + '</span>'; }).join('<span class="sep">|</span>') + '<button type="button" class="save">확인하고 저장</button>';
         var save = box.querySelector('.save');
         if (save) save.onclick = function () {
           var completed = records.filter(function (r) { return r.completion === 'completed'; });
@@ -1548,7 +1575,44 @@ button{font-family:inherit;cursor:pointer}
   function renderBalance(state) { var host = document.querySelector('[data-logfit="balance"]'); if (!host) return; var now = new Date(); var today = getKstDate(now); var monday = weekStartForOffset(now, selectedWeekOffset); var sunday = addKstDays(monday, 6); var records = (state.records || []).filter(function (r) { return r.type === 'exercise' && r.record_date >= monday && r.record_date <= sunday; }); var goals = [['러닝',3,'#2563EB'],['근력',2,'#0F766E'],['요가',2,'#B45309']]; host.innerHTML = '<div class="t">종목 균형 (주 목표 대비)</div>' + goals.map(function (g) { var n = records.filter(function (r) { return r.completion === 'completed' && (function (name) { return g[0] === '러닝' ? /러닝|조깅|달리기|유산소|running|jogging|\brun\b/i.test(name) : g[0] === '요가' ? /요가|yoga|필라테스|pilates/i.test(name) : /근력|웨이트|strength|weight/i.test(name); })(r.exercise_type || r.activity_name || r.item || ''); }).length; return '<div class="bar"><span class="n">' + g[0] + '</span><div class="track"><div class="fill" style="width:' + Math.min(100, n / g[1] * 100) + '%;background:' + g[2] + '"></div></div><span class="l">' + n + ' / ' + g[1] + '회</span></div>'; }).join(''); }
   function renderSuggestions(state) { var ss = getEvents(state).map(function (e) { return e.metadata && e.metadata.suggestion; }).filter(Boolean).slice(-7).reverse(); var stats = document.querySelector('[data-logfit="suggestion-stats"]'); var list = document.querySelector('[data-logfit="suggestion-list"]'); if (stats) { var a=ss.filter(function(s){return s.response==='accepted'}).length, r=ss.filter(function(s){return s.response==='rejected'}).length, n=ss.filter(function(s){return s.response==='none'}).length; stats.innerHTML='<div class="tile"><div class="k">제안</div><div class="v">'+ss.length+'</div></div><div class="tile accent"><div class="k">수용률</div><div class="v">'+(ss.length?Math.round(a/ss.length*100):0)+'%</div></div><div class="tile"><div class="k">수용 · 거절</div><div class="v" style="font-size:20px">'+a+' · '+r+'</div></div><div class="tile"><div class="k">무응답</div><div class="v" style="font-size:20px">'+n+'</div></div>'; } if (list) { list.innerHTML=ss.slice(0,4).map(function(s){return '<div class="reply"><div><div class="t">'+esc((s.options&&s.options[0]&&s.options[0].activity)||'운동 제안')+'</div><div class="w">'+esc(s.created_at&&dateLabel(s.created_at)||'최근')+'</div></div>'+chip(s.response)+'</div>';}).join('') || '<div class="empty">최근 7일 제안이 없어요.</div>'; var b=document.querySelector('[data-export]'); if(b)b.onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportLogFitCsv(state.records||[])],{type:'text/csv'}));a.download='logfit-records-verification.csv';a.click();}; } }
   function renderMemory(state) { var host=document.querySelector('[data-logfit="memory-rules"]'); if(!host)return; var rules=state.memory_rules||[]; host.innerHTML=rules.length?rules.map(function(r){return '<div class="m"><div class="r">'+esc(r.rule)+'<span>'+esc(r.since||'')+'</span></div><div class="f">'+esc(r.evidence||'')+'</div></div>';}).join(''):'<div class="empty">아직 학습된 선호가 없어요. 제안에 응답하면 여기에 쌓입니다.</div>'; }
-  function renderBodyStats(state) { var host = document.querySelector('[data-logfit="body-stats"]'); if (!host) return; var v = (state.body_stats || []).slice(-1)[0]; if (!v) { host.innerHTML = '<div class="stat"><span class="k">체중</span><span class="v">데이터 없음</span></div><div class="stat"><span class="k">체지방률</span><span class="v">데이터 없음</span></div><div class="stat"><span class="k">근육량</span><span class="v">데이터 없음</span></div><p class="note">데이터 출처: 저장된 신체 기록 없음</p>'; return; } var updated = v.updated_at ? ' · 최종 업데이트 ' + time(v.updated_at) : ''; host.innerHTML = '<div class="stat"><span class="k">체중</span><span class="v">' + (v.weight_kg == null ? '데이터 없음' : v.weight_kg + '<small> kg</small>') + '</span></div><div class="stat"><span class="k">체지방률</span><span class="v">' + (v.body_fat_pct == null ? '데이터 없음' : v.body_fat_pct + '<small> %</small>') + '</span></div><div class="stat"><span class="k">근육량</span><span class="v">' + (v.muscle_kg == null ? '데이터 없음' : v.muscle_kg + '<small> kg</small>') + '</span></div><p class="note">데이터 출처: ' + esc(v.source || '확인된 신체 기록') + updated + '</p>'; }
+  function renderBodyStats(state) {
+    var host = document.querySelector('[data-logfit="body-stats"]');
+    if (!host) return;
+    // 입력 중 주기 재렌더링이 값을 지우지 않게 건너뛴다.
+    if (host.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    // 신체 기록은 body 타입 기록으로 저장된다 — 운동 기록과 같은 동기화·삭제·복원을 그대로 쓴다.
+    var bodies = (state.records || []).filter(function (r) { return r && r.type === 'body' && !r.deleted; })
+      .sort(function (a, b) { return String(a.record_date || '').localeCompare(String(b.record_date || '')) || String(a.created_at || '').localeCompare(String(b.created_at || '')); });
+    var v = bodies.slice(-1)[0] || (state.body_stats || []).slice(-1)[0];
+    var prev = bodies.length > 1 ? bodies[bodies.length - 2] : null;
+    var delta = function (cur, old, unit) {
+      if (cur == null || !prev || old == null) return '';
+      var diff = Math.round((Number(cur) - Number(old)) * 10) / 10;
+      if (!diff) return ' <small>(변화 없음)</small>';
+      return ' <small>(' + (diff > 0 ? '+' : '') + diff + unit + ')</small>';
+    };
+    var statsHtml = v
+      ? '<div class="stat"><span class="k">체중</span><span class="v">' + (v.weight_kg == null ? '—' : v.weight_kg + '<small> kg</small>' + delta(v.weight_kg, prev && prev.weight_kg, 'kg')) + '</span></div>'
+        + '<div class="stat"><span class="k">체지방률</span><span class="v">' + (v.body_fat_pct == null ? '—' : v.body_fat_pct + '<small> %</small>' + delta(v.body_fat_pct, prev && prev.body_fat_pct, '%p')) + '</span></div>'
+        + '<div class="stat"><span class="k">근육량</span><span class="v">' + (v.muscle_kg == null ? '—' : v.muscle_kg + '<small> kg</small>' + delta(v.muscle_kg, prev && prev.muscle_kg, 'kg')) + '</span></div>'
+        + '<p class="note">' + esc(v.record_date || '') + ' 기준 · 데이터 출처: ' + esc(v.source === 'photo_ocr' ? '사진' : v.raw_text === '신체 기록 직접 입력' ? '직접 입력' : '문장 입력') + '</p>'
+      : '<p class="note">아직 신체 기록이 없어요. 아래에 입력하거나, 입력창에 "체중 55.2kg 체지방 28%"처럼 적어 보세요.</p>';
+    host.innerHTML = statsHtml
+      + '<div class="body-input"><input type="number" step="0.1" min="0" inputmode="decimal" placeholder="체중 kg" data-body-field="weight_kg">'
+      + '<input type="number" step="0.1" min="0" inputmode="decimal" placeholder="체지방 %" data-body-field="body_fat_pct">'
+      + '<input type="number" step="0.1" min="0" inputmode="decimal" placeholder="근육량 kg" data-body-field="muscle_kg">'
+      + '<button type="button" class="secondary" data-body-save>오늘 기록</button></div>';
+    var saveBtn = host.querySelector('[data-body-save]');
+    if (saveBtn) saveBtn.onclick = function () {
+      var read = function (name) { var node = host.querySelector('[data-body-field="' + name + '"]'); var num = node ? Number(node.value) : NaN; return node && node.value !== '' && Number.isFinite(num) && num > 0 ? num : undefined; };
+      var weight = read('weight_kg'), fat = read('body_fat_pct'), muscle = read('muscle_kg');
+      if (weight === undefined && fat === undefined && muscle === undefined) { saveBtn.textContent = '값을 입력해 주세요'; setTimeout(function () { saveBtn.textContent = '오늘 기록'; }, 1500); return; }
+      if (window.LogFitRecords) {
+        window.LogFitRecords.saveConfirmed([{ type: 'body', raw_text: '신체 기록 직접 입력', item: '신체 기록', record_date: getKstDate(new Date()), completion: 'completed', weight_kg: weight, body_fat_pct: fat, muscle_kg: muscle }]);
+        load();
+      }
+    };
+  }
   function bindWeekNavigation() { var previous = document.querySelector('[data-week-prev]'); var next = document.querySelector('[data-week-next]'); if (previous) previous.onclick = function () { selectedWeekOffset -= 1; load(); }; if (next) next.onclick = function () { selectedWeekOffset += 1; load(); }; }
   function bindHomeCards() {
     var panel = document.querySelector('[data-tab-panel="home"]');
@@ -1612,7 +1676,7 @@ button{font-family:inherit;cursor:pointer}
       return '<div class="today-chip plan-chip">📋 ' + esc((s.time_label ? s.time_label + ' · ' : '') + (s.activity_name || '운동')) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<button type="button" class="plan-complete" data-complete-plan="' + esc(s.schedule_id) + '">✅ 완료</button><button type="button" class="plan-skip" data-skip-plan="' + esc(s.schedule_id) + '">못 했어요</button></div>';
     }).join('');
     host.innerHTML = planHtml + (list.length ? list.map(function (record) {
-      var name = record.type === 'meal' ? (record.meal_period ? record.meal_period + ' ' : '') + (record.item || '식사') : record.type === 'rest' ? '휴식' : (record.exercise_type || record.activity_name || record.item || '운동');
+      var name = record.type === 'meal' ? (record.meal_period ? record.meal_period + ' ' : '') + (record.item || '식사') : record.type === 'rest' ? '휴식' : record.type === 'body' ? bodyLabel(record) : (record.exercise_type || record.activity_name || record.item || '운동');
       var minutes = Number(record.duration_min);
       return '<div class="today-chip">' + emoji(record.exercise_type || record.activity_name || record.item, record.type) + ' ' + esc(name) + (Number.isFinite(minutes) && minutes > 0 ? ' · ' + minutes + '분' : '') + '<span class="src">' + sourceLabel(record) + '</span>' + (record.id ? '<button type="button" class="chip-del" data-del-record="' + esc(record.id) + '" aria-label="기록 삭제">✕</button>' : '') + '</div>';
     }).join('') : (planHtml ? '' : '<div class="empty">오늘 저장된 기록이 없어요.</div>'));
@@ -1661,7 +1725,7 @@ button{font-family:inherit;cursor:pointer}
     // 최근 삭제: 소프트 삭제된 기록을 복원할 수 있게 보여준다 (localStorage 원본에서 읽음).
     var deletedList = [];
     try { deletedList = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).filter(function (r) { return r && r.deleted; }).slice(-10).reverse(); } catch (error) { deletedList = []; }
-    var nameOf = function (r) { return r.type === 'meal' ? (r.meal_period ? r.meal_period + ' ' : '') + (r.item || '식사') : r.type === 'rest' ? '휴식' : (r.exercise_type || r.activity_name || r.item || '운동'); };
+    var nameOf = function (r) { return r.type === 'meal' ? (r.meal_period ? r.meal_period + ' ' : '') + (r.item || '식사') : r.type === 'rest' ? '휴식' : r.type === 'body' ? bodyLabel(r) : (r.exercise_type || r.activity_name || r.item || '운동'); };
     var deletedHtml = deletedList.length
       ? '<details class="deleted-box"><summary>최근 삭제 ' + deletedList.length + '건 · 복원 가능</summary>' + deletedList.map(function (r) {
           return '<div class="manage-row deleted"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(nameOf(r)) + (r.duration_min ? ' · ' + r.duration_min + '분' : '') + '</span><button type="button" class="row-restore" data-restore-record="' + esc(r.id || '') + '">복원</button></div>';
