@@ -274,13 +274,14 @@ async function sendSuggestionPush(env, s, sendPushToAll) {
   const weatherLine = w && w.temp_max_c != null
     ? ' (' + (w.location_name || '서울') + ' ' + Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ', 강수 ' + w.precipitation_probability_pct + '%' : '') + ')'
     : '';
-  // 실내 요가·스트레칭 제안이면 알림 탭 → 아바타 가이드 수련 화면(#yoga)으로 바로 연결
+  // 알림 탭은 항상 홈(제안 카드)으로 연다 — 내용을 읽고 수락해야 수련 시작 여부를 묻는다.
+  // (#yoga 직행은 제안을 보기도 전에 수련 화면이 덮어버려 사용성이 나빴다)
   const isYoga = /요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || ''));
   const push = await sendPushToAll(env, {
     title: '🌅 오늘 운동 제안' + weatherLine,
-    body: s.headline + '\n' + s.detail + (isYoga ? '\n👆 탭하면 아바타와 바로 수련을 시작해요' : ''),
+    body: s.headline + '\n' + s.detail + (isYoga ? '\n🧘 앱에서 수락하면 아바타와 바로 수련할 수 있어요' : ''),
     tag: 'logfit-morning',
-    data: { url: isYoga ? './#yoga' : './' },
+    data: { url: './' },
   });
   return { suggestion: s, push };
 }
