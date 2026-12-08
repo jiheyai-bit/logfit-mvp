@@ -303,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b39</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b40</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2326,9 +2326,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
               + (s.time_label !== '저녁' ? '<button type="button" class="constraint-toggle" data-suggest-evening>🌙 ' + esc(s.time_label || '아침') + ' 말고 저녁에 할래요</button>' : '')
               + '<button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
               + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>')
+            // 실내 요가·스트레칭 제안이면 아바타 가이드 수련으로 바로 이어준다 (제안 → 실행 연결)
+            + (/요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || '')) ? '<div class="suggest-yoga"><button type="button" data-suggest-yoga>🧘 아바타와 아쉬탕가 20분 함께하기</button></div>' : '')
             + patternHtml(s);
           box.hidden = false;
           bindPattern(s);
+          var yogaBtn = box.querySelector('[data-suggest-yoga]');
+          if (yogaBtn) yogaBtn.onclick = function () { if (window.LogFitYoga) window.LogFitYoga.start(); };
           var evening = box.querySelector('[data-suggest-evening]');
           if (evening) evening.onclick = function () {
             evening.disabled = true; evening.textContent = '🌙 저녁 제안 만드는 중…';
@@ -2578,5 +2582,212 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
 })();
 </script>
 
+<!-- 비 오는 날 실내 수련 모드: 아쉬탕가 요약 20분을 아바타(구름 닷)와 함께 진행하는 가이드 화면.
+     실제 수련 중엔 손을 쓸 수 없으므로 홀드 버튼 없이 호흡 수 기준 자동 진행. 완료하면 운동 기록에 자동 저장. -->
+<style>
+  .yoga-overlay{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:linear-gradient(180deg,#E8EDEA 0%,#F2EFE6 60%,#EFEAE0 100%);color:#3B3A33;overflow:hidden}
+  .yoga-rain{position:absolute;inset:0;pointer-events:none;opacity:.35;overflow:hidden}
+  .yoga-rain i{position:absolute;top:-14%;width:1px;height:13%;background:linear-gradient(180deg,rgba(110,130,145,0),rgba(110,130,145,.55));animation:yogaRain linear infinite}
+  @keyframes yogaRain{to{transform:translateY(960%)}}
+  .yoga-top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px;position:relative}
+  .yoga-top strong{font-size:14px;letter-spacing:.4px}
+  .yoga-step-no{margin-left:auto;font-size:12px;color:#8A877B;font-variant-numeric:tabular-nums}
+  .yoga-bar{height:4px;margin:0 16px;border-radius:2px;background:rgba(0,0,0,.08);overflow:hidden;position:relative}
+  .yoga-bar i{display:block;height:100%;width:0;background:#7C8F7A;transition:width .6s ease}
+  .yoga-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 20px;text-align:center;position:relative}
+  .yoga-pose-icon{width:104px;height:104px;color:#4A4A40}
+  .yoga-pose-icon svg{width:100%;height:100%}
+  .yoga-name{font-size:21px;font-weight:700}
+  .yoga-skt{font-size:13px;color:#8A877B;font-style:italic}
+  .yoga-cue{font-size:14px;line-height:1.6;color:#5A594E;max-width:340px;min-height:3.2em}
+  .yoga-time{font-variant-numeric:tabular-nums;font-size:16px;color:#7C8F7A;font-weight:700}
+  .yoga-bottom{display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 16px;gap:10px;position:relative}
+  .yoga-avatar{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .yoga-avatar svg{width:88px;height:auto;transition:transform 4.6s ease-in-out;transform-origin:50% 92%}
+  .yoga-avatar.inhale svg{transform:scale(1.09)}
+  .yoga-breath{font-size:12px;color:#8A877B;min-height:1.2em}
+  .yoga-mat{width:100px;height:9px;border-radius:5px;background:#CBD5C0;margin-top:-5px}
+  .yoga-controls{display:flex;gap:8px}
+  .yoga-controls button{border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.75);color:#3B3A33;border-radius:12px;padding:10px 14px;font-size:13px;cursor:pointer}
+  .yoga-controls button.yoga-primary{background:#7C8F7A;border-color:#7C8F7A;color:#fff}
+  .yoga-chips{display:flex;gap:6px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none;position:relative}
+  .yoga-chips span{flex:none;font-size:11px;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.6);color:#8A877B;border:1px solid rgba(0,0,0,.06)}
+  .yoga-chips span.on{background:#7C8F7A;color:#fff;border-color:#7C8F7A}
+  .yoga-done-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+  @media (prefers-reduced-motion: reduce){.yoga-rain{display:none}.yoga-avatar svg{transition:none}}
+  .suggest-yoga{margin-top:8px}
+  .suggest-yoga button{display:inline-flex;align-items:center;gap:6px;border:1px solid #CBD5C0;background:#F2F5EE;color:#4F6150;border-radius:12px;padding:9px 13px;font-size:13px;cursor:pointer}
+</style>
+<script>
+(function () {
+  'use strict';
+  function kstToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); }
+  // 자세 픽토그램: 선화 스틱피겨 (레퍼런스의 아이콘 스타일)
+  var ICON_BODY = {
+    stand: '<circle cx="32" cy="10" r="4.5"/><path d="M32 15 V40 M32 22 L25 36 M32 22 L39 36 M32 40 L27 56 M32 40 L37 56"/>',
+    downdog: '<circle cx="17" cy="45" r="4"/><path d="M12 52 L33 22 L52 52"/>',
+    warrior: '<circle cx="30" cy="10" r="4.5"/><path d="M30 15 V34 M30 20 L24 8 M30 20 L36 8 M30 34 L20 44 L20 56 M30 34 L46 54"/>',
+    fold: '<circle cx="22" cy="46" r="4"/><path d="M38 20 V56 M38 20 L24 40 M24 40 L28 54"/>',
+    triangle: '<circle cx="47" cy="19" r="4"/><path d="M18 56 L30 34 M42 56 L30 34 M30 34 L44 24 M40 27 L42 44 M40 25 L34 10"/>',
+    sideangle: '<circle cx="12" cy="21" r="4"/><path d="M46 56 L30 38 M30 38 L20 44 L18 56 M30 38 L16 26"/>',
+    wide: '<circle cx="32" cy="51" r="4"/><path d="M16 56 L32 28 L48 56 M32 28 V46"/>',
+    seated: '<circle cx="38" cy="37" r="4"/><path d="M16 50 L52 50 M16 50 L34 36 M34 36 L48 46"/>',
+    butterfly: '<circle cx="32" cy="12" r="4.5"/><path d="M32 17 V36 M32 36 L20 44 L32 50 M32 36 L44 44 L32 50"/>',
+    twist: '<circle cx="30" cy="12" r="4.5"/><path d="M30 17 V44 M18 50 H44 M38 50 V36 M30 26 L40 34"/>',
+    savasana: '<circle cx="54" cy="45" r="4.5"/><path d="M8 46 H48"/>'
+  };
+  function poseIcon(key) {
+    return '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_BODY[key] || ICON_BODY.stand) + '</svg>';
+  }
+  // 구름 닷(시안 B)이 매트 위에서 호흡 페이서 역할 — 눈을 감고 함께 수련 중
+  var CLOUD_SVG = '<svg viewBox="22 28 106 74" aria-hidden="true"><path d="M44 96 Q28 96 28 80 Q28 67 41 64 Q42 48 58 46 Q63 33 75 34 Q87 33 92 46 Q108 48 109 64 Q122 67 122 80 Q122 96 106 96 Z" fill="#F4F1E8" stroke="#C9C2B2" stroke-width="2.5"/><path d="M60 74 q4 3 8 0 M84 74 q4 3 8 0" fill="none" stroke="#2A2A2A" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  // 아쉬탕가 프라이머리 시리즈 20분 요약 — 고정 순서(아쉬탕가의 특성), 총 약 19분 + 전환
+  var STEPS = [
+    { k: 'stand', n: '사마스티티', s: 'Samasthitih', t: 45, c: '매트 앞에 바로 서서 시선을 한 곳에 두고, 우짜이 호흡으로 숨을 고릅니다.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 1/3', s: 'Surya Namaskara A', t: 60, c: '들숨에 팔을 올리고 · 날숨에 전굴 · 들숨 반전굴 · 날숨 차투랑가 · 들숨 업독 · 다운독에서 5호흡.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 2/3', s: 'Surya Namaskara A', t: 60, c: '같은 흐름을 한 번 더 — 호흡이 동작을 끌고 가게 둡니다.' },
+    { k: 'downdog', n: '수리야 나마스카라 A · 3/3', s: 'Surya Namaskara A', t: 60, c: '마지막 라운드 — 다운독 5호흡에서 어깨와 등을 길게 폅니다.' },
+    { k: 'warrior', n: '수리야 나마스카라 B · 1/2', s: 'Surya Namaskara B', t: 90, c: '웃카타아사나로 시작해 양쪽 비라바드라아사나 A를 지나 다운독에서 5호흡.' },
+    { k: 'warrior', n: '수리야 나마스카라 B · 2/2', s: 'Surya Namaskara B', t: 90, c: '한 번 더 — 무릎이 발끝을 넘지 않게, 호흡은 끊기지 않게.' },
+    { k: 'fold', n: '파당구쉬타아사나', s: 'Padangusthasana', t: 60, c: '선 전굴에서 엄지발가락을 잡고 5호흡. 무릎은 살짝 접어도 좋아요.' },
+    { k: 'triangle', n: '트리코나아사나', s: 'Trikonasana', t: 90, c: '다리를 넓게 벌리고 삼각 자세 — 오른쪽 5호흡, 왼쪽 5호흡.' },
+    { k: 'sideangle', n: '파르쉬바코나아사나', s: 'Parsvakonasana', t: 90, c: '무릎을 굽혀 옆구리를 손끝까지 길게 늘입니다 — 좌우 각 5호흡.' },
+    { k: 'wide', n: '프라사리타 파도타나아사나', s: 'Prasarita Padottanasana', t: 60, c: '다리를 넓게 벌려 전굴, 정수리를 바닥 쪽으로 — 5호흡.' },
+    { k: 'seated', n: '파스치모타나아사나', s: 'Paschimottanasana', t: 90, c: '앉은 전굴 — 날숨마다 상체를 조금씩 접습니다. 10호흡.' },
+    { k: 'butterfly', n: '밧다 코나아사나', s: 'Baddha Konasana', t: 60, c: '발바닥을 맞대고 고관절을 부드럽게 엽니다 — 5호흡.' },
+    { k: 'twist', n: '아르다 마첸드라아사나', s: 'Ardha Matsyendrasana', t: 90, c: '앉은 비틀기 — 날숨에 조금 더 감아줍니다. 좌우 각 5호흡.' },
+    { k: 'savasana', n: '사바아사나', s: 'Savasana', t: 180, c: '편히 누워 호흡도 내려놓습니다. 수고했어요.' }
+  ];
+  var TOTAL = STEPS.reduce(function (sum, st) { return sum + st.t; }, 0);
+  var session = null;
+  var wakeLock = null;
+  function requestWakeLock() {
+    try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {}); } catch (error) {}
+  }
+  function releaseWakeLock() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (error) {} }
+  document.addEventListener('visibilitychange', function () { if (session && document.visibilityState === 'visible') requestWakeLock(); });
+  function fmt(sec) { var m = Math.floor(sec / 60); var s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (error) {} }
+  function recordSession(mins) {
+    if (!session || session.recorded) return;
+    session.recorded = true;
+    try {
+      if (window.LogFitRecords) window.LogFitRecords.saveConfirmed([{
+        type: 'exercise', exercise_type: '요가', item: '아쉬탕가 요약 수련',
+        raw_text: '아쉬탕가 요약 ' + mins + '분 (아바타 가이드 수련)',
+        record_date: kstToday(), duration_min: mins, completion: 'completed'
+      }]);
+    } catch (error) {}
+  }
+  function close() {
+    if (!session) return;
+    clearInterval(session.timer);
+    if (session.el && session.el.parentNode) session.el.parentNode.removeChild(session.el);
+    document.body.style.overflow = session.prevOverflow || '';
+    session = null;
+    releaseWakeLock();
+  }
+  function finish() {
+    if (!session) return;
+    clearInterval(session.timer);
+    var mins = Math.max(1, Math.round(session.elapsed / 60));
+    recordSession(mins);
+    vibrate([120, 80, 120]);
+    var main = session.el.querySelector('.yoga-main');
+    if (main) main.innerHTML = '<div class="yoga-done-wrap"><div class="yoga-avatar">' + CLOUD_SVG + '<div class="yoga-mat"></div></div>'
+      + '<div class="yoga-name">수련 완료 🙏</div>'
+      + '<span class="yoga-cue">약 ' + mins + '분 · 운동 기록에 저장했어요. 아바타 성장에도 반영돼요.</span>'
+      + '<div class="yoga-controls"><button type="button" class="yoga-primary" data-yoga-close>닫기</button></div></div>';
+    var bottom = session.el.querySelector('.yoga-bottom');
+    if (bottom) bottom.innerHTML = '';
+    var chips = session.el.querySelector('.yoga-chips');
+    if (chips) chips.querySelectorAll('span').forEach(function (chip) { chip.classList.add('on'); });
+    var bar = session.el.querySelector('.yoga-bar i');
+    if (bar) bar.style.width = '100%';
+    session.el.querySelector('[data-yoga-close]').onclick = close;
+  }
+  function paintStep() {
+    var st = STEPS[session.idx];
+    session.el.querySelector('.yoga-step-no').textContent = (session.idx + 1) + ' / ' + STEPS.length;
+    session.el.querySelector('.yoga-pose-icon').innerHTML = poseIcon(st.k);
+    session.el.querySelector('.yoga-name').textContent = st.n;
+    session.el.querySelector('.yoga-skt').textContent = st.s;
+    session.el.querySelector('.yoga-cue').textContent = st.c;
+    session.el.querySelector('.yoga-time').textContent = fmt(session.remain);
+    var done = 0;
+    for (var i = 0; i < session.idx; i += 1) done += STEPS[i].t;
+    session.el.querySelector('.yoga-bar i').style.width = Math.round(((done + (st.t - session.remain)) / TOTAL) * 100) + '%';
+    session.el.querySelectorAll('.yoga-chips span').forEach(function (chip, index) {
+      chip.classList.toggle('on', index === session.idx);
+      if (index === session.idx && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    });
+  }
+  function nextStep() {
+    if (!session) return;
+    if (session.idx >= STEPS.length - 1) { finish(); return; }
+    session.idx += 1;
+    session.remain = STEPS[session.idx].t;
+    vibrate(150);
+    paintStep();
+  }
+  function tick() {
+    if (!session || session.paused) return;
+    session.elapsed += 1;
+    session.remain -= 1;
+    // 호흡 페이서: 5초 들숨 · 5초 날숨 (우짜이 호흡 페이스)
+    var inhale = Math.floor(session.elapsed / 5) % 2 === 0;
+    var avatar = session.el.querySelector('.yoga-avatar');
+    avatar.classList.toggle('inhale', inhale);
+    session.el.querySelector('.yoga-breath').textContent = STEPS[session.idx].k === 'savasana' ? '…' : (inhale ? '들숨 ○' : '날숨 ●');
+    if (session.remain <= 0) { nextStep(); return; }
+    session.el.querySelector('.yoga-time').textContent = fmt(session.remain);
+    var done = 0;
+    for (var i = 0; i < session.idx; i += 1) done += STEPS[i].t;
+    session.el.querySelector('.yoga-bar i').style.width = Math.round(((done + (STEPS[session.idx].t - session.remain)) / TOTAL) * 100) + '%';
+  }
+  function start() {
+    if (session) return;
+    var el = document.createElement('div');
+    el.className = 'yoga-overlay';
+    var rain = '';
+    for (var i = 0; i < 14; i += 1) {
+      rain += '<i style="left:' + Math.round((i / 14) * 100 + (i % 3) * 2) + '%;animation-duration:' + (1.6 + (i % 5) * 0.3) + 's;animation-delay:' + ((i % 7) * 0.4) + 's"></i>';
+    }
+    el.innerHTML = '<div class="yoga-rain">' + rain + '</div>'
+      + '<div class="yoga-top"><strong>🧘 아쉬탕가 요약 수련</strong><span class="yoga-step-no"></span></div>'
+      + '<div class="yoga-bar"><i></i></div>'
+      + '<div class="yoga-main"><div class="yoga-pose-icon"></div><div class="yoga-name"></div><span class="yoga-skt"></span><span class="yoga-cue"></span><span class="yoga-time"></span></div>'
+      + '<div class="yoga-chips">' + STEPS.map(function (st) { return '<span>' + st.n.split(' · ')[0] + '</span>'; }).join('') + '</div>'
+      + '<div class="yoga-bottom"><div class="yoga-avatar">' + CLOUD_SVG + '<div class="yoga-mat"></div><span class="yoga-breath"></span></div>'
+      + '<div class="yoga-controls"><button type="button" data-yoga-pause>⏸ 잠시</button><button type="button" data-yoga-next>다음 자세</button><button type="button" data-yoga-exit>종료</button></div></div>';
+    document.body.appendChild(el);
+    session = { el: el, idx: 0, remain: STEPS[0].t, elapsed: 0, paused: false, recorded: false, prevOverflow: document.body.style.overflow, timer: null };
+    document.body.style.overflow = 'hidden';
+    requestWakeLock();
+    paintStep();
+    session.timer = setInterval(tick, 1000);
+    el.querySelector('[data-yoga-pause]').onclick = function () {
+      session.paused = !session.paused;
+      this.textContent = session.paused ? '▶ 계속' : '⏸ 잠시';
+    };
+    el.querySelector('[data-yoga-next]').onclick = nextStep;
+    el.querySelector('[data-yoga-exit]').onclick = function () {
+      // 5분 이상 수련했으면 부분 기록을 제안한다 (아예 안 한 것과 구분)
+      if (session.elapsed >= 300) {
+        var mins = Math.round(session.elapsed / 60);
+        if (window.confirm('지금까지 약 ' + mins + '분 수련했어요. 기록하고 종료할까요?')) recordSession(mins);
+      }
+      close();
+    };
+  }
+  if (typeof window !== 'undefined') {
+    window.LogFitYoga = { start: start, steps: STEPS };
+    // 데모·테스트용 직접 진입: https://logfit.jiheylab.com/#yoga
+    var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') start(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromHash);
+    else openFromHash();
+  }
+})();
+</script>
 </body>
 </html>
