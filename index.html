@@ -303,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b41</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b42</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2913,6 +2913,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') start(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromHash);
     else openFromHash();
+    // 앱이 이미 열려 있을 때 알림 탭으로 #yoga 해시만 바뀌는 경우도 처리
+    window.addEventListener('hashchange', openFromHash);
   }
 })();
 </script>

@@ -244,11 +244,13 @@ export async function runMorningSuggestion(env, today, sendPushToAll) {
   const weatherLine = w && w.temp_max_c != null
     ? ' (서울 ' + Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ', 강수 ' + w.precipitation_probability_pct + '%' : '') + ')'
     : '';
+  // 실내 요가·스트레칭 제안이면 알림 탭 → 아바타 가이드 수련 화면(#yoga)으로 바로 연결
+  const isYoga = /요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || ''));
   const push = await sendPushToAll(env, {
     title: '🌅 오늘 운동 제안' + weatherLine,
-    body: s.headline + '\n' + s.detail,
+    body: s.headline + '\n' + s.detail + (isYoga ? '\n👆 탭하면 아바타와 바로 수련을 시작해요' : ''),
     tag: 'logfit-morning',
-    data: { url: './' },
+    data: { url: isYoga ? './#yoga' : './' },
   });
   return { suggestion: s, push };
 }
