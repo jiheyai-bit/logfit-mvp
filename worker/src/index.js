@@ -79,6 +79,26 @@ async function eveningCheck(env) {
   });
 }
 
+// 크론 작업 실패 시 KV에 기록하고 사용자에게 푸시로 알린다 — 조용히 삼키면 "안 온 알림"을 아무도 모른다.
+async function logOpsFailure(env, taskName, error) {
+  const message = String((error && error.message) || error || 'unknown').slice(0, 300);
+  try {
+    let log = [];
+    try { log = JSON.parse((await env.LOGFIT_KV.get('ops.failures.v1')) || '[]'); } catch (parseError) { log = []; }
+    if (!Array.isArray(log)) log = [];
+    log.push({ task: taskName, error: message, at: new Date().toISOString() });
+    await env.LOGFIT_KV.put('ops.failures.v1', JSON.stringify(log.slice(-50)));
+  } catch (kvError) {}
+  try {
+    await sendPushToAll(env, {
+      title: '⚠️ LogFit 작업 실패',
+      body: taskName + ' 작업이 실패했어요 (' + message.slice(0, 80) + '). 앱에서 수동으로 다시 실행할 수 있어요.',
+      tag: 'logfit-ops',
+      data: { url: './' },
+    });
+  } catch (pushError) {}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -95,13 +115,21 @@ export default {
     const isReportRoute = url.pathname === '/api/report/latest' || url.pathname === '/api/report/run';
     const isPushRoute = url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe' || url.pathname === '/api/push/test';
     const isRespondRoute = url.pathname === '/api/suggest/respond';
-    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute) {
+    const isOpsRoute = url.pathname === '/api/ops/failures';
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isOpsRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
     const token = request.headers.get('x-logfit-token');
     if (!env.SYNC_TOKEN || !token || token !== env.SYNC_TOKEN) {
       return jsonResponse({ error: 'unauthorized' }, 401);
+    }
+
+    // 크론 실패 이력 조회 — 운영 증빙(지속가능성)용.
+    if (isOpsRoute) {
+      let log = [];
+      try { log = JSON.parse((await env.LOGFIT_KV.get('ops.failures.v1')) || '[]'); } catch (error) { log = []; }
+      return jsonResponse({ failures: Array.isArray(log) ? log : [] });
     }
 
     // 오늘 제안에 대한 응답(그대로/짧게/쉬기) 기록 — 코치 효과 지표의 원천 데이터.
@@ -203,14 +231,14 @@ export default {
   // 크론: 일요일 20:30 KST 주간 리포트 / 매일 05:30 KST 아침 제안 푸시 / 매일 21:30 KST 저녁 확인 푸시
   async scheduled(event, env, ctx) {
     if (event.cron === '30 12 * * *') {
-      ctx.waitUntil(eveningCheck(env).catch(() => {}));
+      ctx.waitUntil(eveningCheck(env).catch((error) => logOpsFailure(env, '저녁 운동 확인', error)));
       return;
     }
     if (!env.ANTHROPIC_API_KEY) return;
     if (event.cron === '30 20 * * *') {
-      ctx.waitUntil(runMorningSuggestion(env, kstToday(), sendPushToAll).catch(() => {}));
+      ctx.waitUntil(runMorningSuggestion(env, kstToday(), sendPushToAll).catch((error) => logOpsFailure(env, '아침 운동 제안', error)));
       return;
     }
-    ctx.waitUntil(generateWeeklyReport(env, kstToday()).catch(() => {}));
+    ctx.waitUntil(generateWeeklyReport(env, kstToday()).catch((error) => logOpsFailure(env, '주간 리포트 생성', error)));
   },
 };

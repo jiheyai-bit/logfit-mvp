@@ -303,7 +303,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b42</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b43</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2443,12 +2443,21 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     function show(report) {
       if (!report) return;
       var meta = report.stats ? '이번 주 ' + report.stats.days + '/' + report.stats.goal + '일 · ' + report.stats.minutes + '분 · Lv.' + report.stats.level + ' ' + report.stats.stage : '';
+      // 코치 효과 깔때기(제안 응답→수락→완료)와 WHO 권고 달성률 — 효과를 수치로 보여준다.
+      var coach = report.stats && report.stats.coach;
+      if (coach && coach.responded != null && coach.responded > 0) {
+        meta += '\n🤝 제안 응답 ' + coach.responded + '건 → 수락 ' + coach.accepted + '건 → 완료 ' + coach.accepted_completed + '건' + (coach.follow_rate_pct != null ? ' (실행률 ' + coach.follow_rate_pct + '%)' : '');
+      }
+      var who = report.stats && report.stats.who;
+      if (who && who.minutes != null) {
+        meta += '\n🌍 WHO 권고 주 150분 중 ' + who.minutes + '분 (' + who.pct + '%)';
+      }
       if (sub) sub.textContent = (report.week_start || '') + ' 주 · ' + new Date(report.generated_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' 생성';
       var node = document.createElement('div');
       node.className = 'ai-bubble coach';
       node.style.maxWidth = '100%';
       node.textContent = report.text;
-      body.innerHTML = meta ? '<p class="muted" style="margin:0 0 8px">' + meta.replace(/</g, '&lt;') + '</p>' : '';
+      body.innerHTML = meta ? '<p class="muted" style="margin:0 0 8px;white-space:pre-line">' + meta.replace(/</g, '&lt;') + '</p>' : '';
       body.appendChild(node);
     }
 
