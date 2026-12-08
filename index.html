@@ -307,7 +307,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b49</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b50</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2368,7 +2368,21 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
           if (s && s.headline) render(s);
         });
     }
-    fetchSuggest().catch(function () {});
+    // 토큰이 없는 로컬 모드(처음 둘러보는 사람)나 서버 오류 시, 빈 파란 카드 대신 안내를 채운다.
+    fetchSuggest().catch(function (error) {
+      var noToken = /토큰을 먼저 저장/.test(String((error && error.message) || ''));
+      box.innerHTML = '<div class="eyebrow">AI 오늘 제안</div>'
+        + '<strong>🤖 AI 코치가 날씨를 보고 오늘 운동을 제안해요</strong>'
+        + (noToken
+          ? '<span>동기화 토큰을 저장하면 매일 아침, 날씨와 최근 기록에 맞춘 오늘의 운동 제안이 여기에 도착해요.</span>'
+            + '<div class="next-actions suggest-actions"><button type="button" class="btn-primary" data-suggest-goto-settings>⚙️ 설정에서 시작하기</button></div>'
+          : '<span>제안을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</span>');
+      var goto = box.querySelector('[data-suggest-goto-settings]');
+      if (goto) goto.onclick = function () {
+        var tab = document.querySelector('[data-tab="settings"]');
+        if (tab) tab.click();
+      };
+    });
     function render(s) {
         var w = s.weather;
         // 강수는 하루 최대값 대신 시간대별 요약을 보여준다 (밤비 예보가 "종일 비"처럼 보이지 않게).
