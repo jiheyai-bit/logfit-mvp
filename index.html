@@ -262,6 +262,7 @@ button{font-family:inherit;cursor:pointer}
 .next .ai-suggest strong{font-size:16px;color:#fff;line-height:1.4}
 .next .ai-suggest .next-actions{margin-top:4px}
 .next .ai-suggest .suggest-done{font-size:13px;font-weight:700;color:#A7F3D0}
+.next .ai-suggest .suggest-yoga-ask{flex-basis:100%;font-size:13px;font-weight:600}
 /* AI 코치 채팅 */
 .ai-coach{display:flex;flex-direction:column;gap:10px}
 .ai-coach-log{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:4px 2px}
@@ -307,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b52</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b53</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2436,6 +2437,16 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
             };
           });
         }
+        var isYogaSug = /요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || ''));
+        var justAccepted = false;
+        // 제안 시간대가 지금과 맞는지 — 저녁 제안을 아침에 수락했는데 바로 수련으로 넘어가면 어색하다.
+        function slotMatchesNow(label) {
+          var h = new Date().getHours();
+          if (label === '아침') return h >= 4 && h < 12;
+          if (label === '낮') return h >= 11 && h < 18;
+          if (label === '저녁') return h >= 16 || h < 2;
+          return true;
+        }
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
@@ -2452,6 +2463,11 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
             + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')
             + '<div class="next-actions suggest-actions">' + (answered && doneLabel[answered]
               ? '<span class="suggest-done">' + doneLabel[answered] + '</span>'
+                + (justAccepted && answered !== 'rest' && isYogaSug
+                  ? (slotMatchesNow(s.time_label)
+                    ? '<span class="suggest-yoga-ask">🧘 지금 바로 아바타와 수련을 시작할까요?</span><button type="button" class="btn-primary" data-yoga-ask-go>네, 시작할게요</button><button type="button" class="btn-ghost small" data-yoga-ask-later>나중에 할게요</button>'
+                    : '<span class="suggest-reason">🧘 ' + esc(s.time_label || '그때') + '이 되면 아래 수련 버튼으로 시작할 수 있어요</span>')
+                  : '')
               : doneToday
               ? '<span class="suggest-done">💪 오늘 운동은 이미 완료했어요 · 계획 등록은 생략할게요</span>'
               : '<button type="button" class="btn-primary" data-suggest-choice="keep">그대로 할게요</button>'
@@ -2468,6 +2484,10 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
           bindPattern(s);
           var yogaBtn = box.querySelector('[data-suggest-yoga]');
           if (yogaBtn) yogaBtn.onclick = function () { if (window.LogFitYoga) window.LogFitYoga.start(); };
+          var askGo = box.querySelector('[data-yoga-ask-go]');
+          if (askGo) askGo.onclick = function () { justAccepted = false; if (window.LogFitYoga) window.LogFitYoga.start(); paint(); };
+          var askLater = box.querySelector('[data-yoga-ask-later]');
+          if (askLater) askLater.onclick = function () { justAccepted = false; paint(); };
           var evening = box.querySelector('[data-suggest-evening]');
           if (evening) evening.onclick = function () {
             evening.disabled = true; evening.textContent = '🌙 저녁 제안 만드는 중…';
@@ -2505,6 +2525,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
                 try { localStorage.setItem(RESP_KEY, JSON.stringify({ date: s.date, choice: choice })); } catch (error) {}
                 // 선택 로그는 서버에도 남긴다 (주간 리포트의 코치 효과 지표)
                 window.logfitAgentFetch('/api/suggest/respond', { date: s.date, choice: choice }).catch(function () {});
+                justAccepted = choice !== 'rest';
                 paint();
               } catch (error) {}
             };
@@ -3053,10 +3074,27 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       close();
     };
   }
+  // 수련 전 확인 화면: 알림 탭·링크로 들어왔을 때 바로 수련에 던져 넣지 않고 먼저 묻는다.
+  // (첫 터치가 생기므로 iOS에서 음악·음성도 확실하게 켜진다)
+  function ask() {
+    if (session) return;
+    var old = document.querySelector('.yoga-confirm');
+    if (old) old.remove();
+    var el = document.createElement('div');
+    el.className = 'yoga-overlay yoga-confirm';
+    el.innerHTML = '<div class="yoga-main"><div class="yoga-avatar">' + CLOUD_SVG + '</div>'
+      + '<strong style="font-size:1.1rem">🧘 아쉬탕가 요약 수련 · 약 19분</strong>'
+      + '<span class="yoga-cue">지금 바로 시작할까요?<br>조용한 공간에서 매트를 펴 주세요.</span>'
+      + '<div class="yoga-controls" style="justify-content:center;margin-top:12px"><button type="button" data-yoga-confirm-go>🧘 지금 시작하기</button><button type="button" data-yoga-confirm-later>나중에 할게요</button></div></div>';
+    document.body.appendChild(el);
+    function clearHash() { try { if (location.hash === '#yoga') history.replaceState(null, '', location.pathname + location.search); } catch (error) {} }
+    el.querySelector('[data-yoga-confirm-go]').onclick = function () { el.remove(); start(); };
+    el.querySelector('[data-yoga-confirm-later]').onclick = function () { el.remove(); clearHash(); };
+  }
   if (typeof window !== 'undefined') {
-    window.LogFitYoga = { start: start, steps: STEPS };
-    // 데모·테스트용 직접 진입: https://logfit.jiheylab.com/#yoga
-    var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') start(); };
+    window.LogFitYoga = { start: start, ask: ask, steps: STEPS };
+    // 알림 탭·데모 직접 진입: https://logfit.jiheylab.com/#yoga — 확인 화면을 먼저 보여준다
+    var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') ask(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromHash);
     else openFromHash();
     // 앱이 이미 열려 있을 때 알림 탭으로 #yoga 해시만 바뀌는 경우도 처리
