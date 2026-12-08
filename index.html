@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b56</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b57</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2948,15 +2948,35 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     } catch (error) {}
   }
   function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (error) {} }
+  // 오늘 예정 상태인 요가·스트레칭 계획을 찾는다 — 수련 기록과 계획을 연결해
+  // "수련은 했는데 계획은 예정으로 남는" 어긋남을 없앤다.
+  function todayYogaPlan() {
+    try {
+      var today = kstToday();
+      var schedules = JSON.parse(localStorage.getItem('logfit.schedules.v1') || '[]');
+      if (!Array.isArray(schedules)) return null;
+      return schedules.find(function (s) {
+        if (!s || s.status !== 'scheduled') return false;
+        var date = s.plan_date || (s.planned_start_at ? String(s.planned_start_at).slice(0, 10) : null);
+        return date === today && /요가|스트레칭/.test(String(s.activity_name || ''));
+      }) || null;
+    } catch (error) { return null; }
+  }
   function recordSession(mins) {
     if (!session || session.recorded) return;
     session.recorded = true;
     try {
+      var plan = todayYogaPlan();
       if (window.LogFitRecords) window.LogFitRecords.saveConfirmed([{
         type: 'exercise', exercise_type: '요가', item: '아쉬탕가 요약 수련',
         raw_text: '아쉬탕가 요약 ' + mins + '분 (아바타 가이드 수련)',
-        record_date: kstToday(), duration_min: mins, completion: 'completed'
+        record_date: kstToday(), duration_min: mins, completion: 'completed',
+        linked_schedule_id: plan ? plan.schedule_id : undefined
       }]);
+      // 기록이 계획에 연결돼 있으므로 completePlan은 중복 기록 없이 계획만 완료로 바꾼다.
+      if (plan && window.LogFitSchedules && typeof window.LogFitSchedules.completePlan === 'function') {
+        window.LogFitSchedules.completePlan(plan.schedule_id);
+      }
     } catch (error) {}
   }
   // #yoga 해시는 1회용 입장권: 소비 즉시 지워서, iOS가 앱 상태를 복원하거나
