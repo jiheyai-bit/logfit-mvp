@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogFit MVP 구현 결과 초안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Serif+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+ --color-cream:#f3eee2;--color-cream-soft:#e9e3d3;--color-cream-strong:#faf7ee;
+ --color-navy:#09223f;--color-gray:#3f4346;--color-gray-muted:#5f666d;
+ --color-khaki:#5d6c58;--color-khaki-light:#a9b5a2;--color-blue:#2b6cb8;--color-blue-strong:#245c9e;--color-yellow:#ecc95f;
+ --border:rgba(9,34,63,.12);--border-strong:rgba(9,34,63,.24);--border-on-dark:rgba(243,238,226,.24);
+ --bg-canvas:var(--color-cream);--bg-surface:var(--color-cream-strong);--bg-subtle:var(--color-cream-soft);--bg-inverse:var(--color-navy);--bg-board:var(--color-khaki);
+ --text-primary:var(--color-navy);--text-secondary:var(--color-gray);--text-muted:var(--color-gray-muted);--text-on-dark:var(--color-cream);--text-on-dark-muted:var(--color-khaki-light);--accent-brand:var(--color-blue);--accent-on-dark:var(--color-yellow);
+ --font-editorial-ko:"Nanum Myeongjo","Noto Serif KR","Times New Roman",serif;--font-heading:"Noto Serif KR","Source Serif 4",Georgia,serif;--font-body:"Noto Serif KR","Source Serif 4",Georgia,serif;--font-sans:"Pretendard",-apple-system,"Segoe UI",system-ui,sans-serif;
+ --shadow-md:0 0 0 1px rgba(9,34,63,.08),0 3px 6px rgba(9,34,63,.06)
+}
+*{box-sizing:border-box}html{background:var(--color-navy)}body{margin:0;background:var(--color-navy);color:var(--text-primary);font-family:var(--font-body)}
+.slide{width:1920px;height:1080px;margin:40px auto;background:var(--bg-canvas);position:relative;padding:160px 240px;overflow:hidden;display:none}.slide.active{display:block}.slide:before,.slide:after{content:"";position:absolute;left:0;right:0;height:1px;background:var(--border)}.slide:before{top:100px}.slide:after{bottom:100px}
+.corner{position:absolute;font-family:var(--font-sans);font-size:16px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--text-muted)}.c-tl{top:56px;left:64px}.c-tr{top:56px;right:64px}.c-bl{bottom:56px;left:64px}.c-br{bottom:56px;right:64px}
+.kicker{font-family:var(--font-sans);font-size:18px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--text-muted);margin-bottom:32px}.hairline{display:inline-block;width:36px;height:1px;background:var(--accent-brand);vertical-align:middle;margin-right:16px}.display{font-family:var(--font-editorial-ko);font-weight:800;font-size:128px;line-height:1.1;letter-spacing:-.02em;margin:0}.display .alt,.accent .alt{color:var(--accent-brand)}.accent{font-family:var(--font-editorial-ko);font-weight:700;font-size:64px;line-height:1.2;margin:0}.body-copy{font-family:var(--font-body);font-size:30px;line-height:1.55;color:var(--text-secondary);margin:28px 0 0;max-width:1320px}.meta-line{position:absolute;bottom:140px;left:240px;right:240px;display:flex;justify-content:space-between;font-family:var(--font-sans);font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-muted)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:56px;margin-top:44px}.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:42px}.label{font-family:var(--font-sans);font-size:18px;letter-spacing:.12em;color:var(--color-blue-strong);font-weight:700;margin-bottom:12px}.card{border-top:3px solid var(--color-navy);padding:22px 24px 24px;background:var(--bg-surface);box-shadow:var(--shadow-md)}.card h3{font:600 34px/1.3 var(--font-heading);margin:0 0 12px}.card p,.card li{font:400 24px/1.55 var(--font-body);color:var(--text-secondary)}.card ul{margin:0;padding-left:24px}.card li+li{margin-top:8px}.dark-panel{margin-top:36px;padding:28px 34px;background:var(--bg-inverse);color:var(--text-on-dark)}.dark-panel p{font:400 25px/1.55 var(--font-body);margin:0}.dark-panel b{color:var(--accent-on-dark)}
+.rule-list{list-style:none;padding:0;margin:28px 0 0}.rule-list li{display:grid;grid-template-columns:150px 1fr;gap:18px;padding:19px 0;border-bottom:1px solid var(--border);font:400 25px/1.45 var(--font-body);color:var(--text-secondary)}.rule-list b{font-family:var(--font-sans);color:var(--accent-brand);font-size:17px;letter-spacing:.08em;padding-top:5px}.quote{border-left:5px solid var(--accent-brand);padding:22px 28px;background:var(--bg-surface);font:700 32px/1.55 var(--font-body);margin:0}.small-note{font:400 20px/1.5 var(--font-body);color:var(--text-muted);margin-top:24px}.data-table{border-collapse:collapse;width:100%;font:400 22px/1.4 var(--font-body);background:var(--bg-surface)}.data-table th{font-family:var(--font-sans);font-size:16px;letter-spacing:.08em;text-align:left;background:var(--color-navy);color:var(--text-on-dark);padding:14px}.data-table td{border-bottom:1px solid var(--border);padding:15px 14px}.data-table td:first-child{font-weight:700;color:var(--color-blue-strong)}.timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:48px}.timeline>div{border-top:3px solid var(--color-navy);padding:22px 24px 0;min-height:190px}.timeline strong{font:700 30px/1.3 var(--font-heading);display:block;margin-bottom:12px}.timeline p{font:400 23px/1.5 var(--font-body);color:var(--text-secondary);margin:0}.tag{display:inline-block;margin-top:26px;padding:9px 13px;border:1px solid var(--border-strong);font:500 17px/1 var(--font-sans);letter-spacing:.05em;color:var(--color-blue-strong)}
+.controls{position:fixed;z-index:5;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--color-navy);border:1px solid var(--border-on-dark);font-family:var(--font-sans)}.controls button{border:1px solid var(--border-on-dark);border-radius:4px;padding:9px 14px;background:transparent;color:var(--text-on-dark);font:600 14px var(--font-sans);cursor:pointer}.controls button:hover,.controls button:focus-visible{border-color:var(--accent-on-dark);outline:2px solid var(--color-blue);outline-offset:2px}.controls button:disabled{opacity:.45;cursor:not-allowed}#slide-status{min-width:76px;text-align:center;color:var(--text-on-dark-muted);font-size:14px}.dot{width:9px!important;height:9px;padding:0!important;border-radius:50%!important}.dot[aria-current="true"]{background:var(--accent-on-dark)!important;border-color:var(--accent-on-dark)!important}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<section class="slide active" data-slide="1" aria-label="1장 구현 결과 표지">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">LOGFIT · MVP RESULT</span><span class="corner c-br">SLIDE · 01</span>
+ <div class="kicker"><span class="hairline"></span>IMPLEMENTATION RESULT · DRAFT</div>
+ <h1 class="display">Log<span class="alt">Fit</span></h1>
+ <p class="accent" style="margin-top:28px">기록을 기다리는 앱에서,<br>먼저 제안하고 다시 기록하는 Wellness Agent로</p>
+ <p class="body-copy">02분반 · U2026032 · 김지혜</p>
+ <div class="tag">데모 · 수업 중 라이브 시연</div>
+ <div class="meta-line"><span>— KIM JIHYE · U2026032</span><span>SLIDE · 01</span></div>
+</section>
+
+<section class="slide" data-slide="2" aria-label="2장 한 문장 결과">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">OUTCOME · TODAY</span><span class="corner c-br">SLIDE · 02</span>
+ <div class="kicker"><span class="hairline"></span>01 · THE RESULT</div>
+ <h2 class="accent">오늘 아침, 실제 행동이<br><span class="alt">대시보드 기록</span>으로 연결되었다.</h2>
+ <div class="dark-panel"><p><b>05:30 KST</b> · Telegram으로 운동 알림을 수신<br><b>사용자 응답</b> · “3km 러닝”<br><b>대시보드</b> · 러닝 완료 기록 반영<br><b>정직한 한계</b> · 운동 시간은 입력되지 않아 추정하지 않음</p></div>
+ <p class="body-copy">핵심 검증은 “알림을 보냈는가”가 아니라, 알림 이후의 사용자 응답이 실제 기록과 대시보드 상태로 이어지는가였다.</p>
+ <div class="meta-line"><span>LIVE EVIDENCE · TELEGRAM → DASHBOARD</span><span>SLIDE · 02</span></div>
+</section>
+
+<section class="slide" data-slide="3" aria-label="3장 기획안과 달라진 점">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">SCOPE · EVOLVED</span><span class="corner c-br">SLIDE · 03</span>
+ <div class="kicker"><span class="hairline"></span>02 · PLAN → BUILD</div>
+ <h2 class="accent">기획안의 기록 MVP를<br><span class="alt">행동 개입 흐름</span>으로 확장했다.</h2>
+ <div class="grid-2">
+  <article class="card"><div class="label">기획안의 중심</div><h3>말하듯 기록하기</h3><ul><li>자연어로 식사·운동·휴식 입력</li><li>추출 결과 확인 후 저장</li><li>오늘 요약과 7일 리포트</li></ul></article>
+  <article class="card"><div class="label">구현 결과의 중심</div><h3>먼저 제안하고 연결하기</h3><ul><li>날씨·일정 기반 운동 시간 제안</li><li>Hermes Cron과 Telegram 알림</li><li>완료 응답을 운동 기록·대시보드로 연결</li></ul></article>
+ </div>
+ <div class="dark-panel"><p><b>달라진 이유</b> · 수동 기록의 편의성만이 아니라, Agent가 먼저 개입했을 때 실제 운동 행동과 기록이 이어지는지 검증하기 위해 범위를 확장했다.</p></div>
+ <div class="meta-line"><span>CHANGE · PASSIVE LOG → PROACTIVE LOOP</span><span>SLIDE · 03</span></div>
+</section>
+
+<section class="slide" data-slide="4" aria-label="4장 검증 1과 2">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">VALIDATION · 01–02</span><span class="corner c-br">SLIDE · 04</span>
+ <div class="kicker"><span class="hairline"></span>03 · VALIDATION</div>
+ <h2 class="accent">알림과 응답의 연결은<br><span class="alt">실제 사례</span>로 확인했다.</h2>
+ <ul class="rule-list">
+  <li><b>01 · RECEIVE</b><span><strong>05:30 Telegram 수신</strong><br>아침 운동 알림이 Telegram으로 도착했다. 검증 근거는 실제 수신 화면과 알림 이벤트 기록이다.</span></li>
+  <li><b>02 · REFLECT</b><span><strong>3km 러닝 응답 반영</strong><br>사용자가 3km 러닝으로 답변한 뒤 대시보드의 완료 운동 기록에 반영되었다. Telegram → Gateway → LogFit Bridge → Dashboard 흐름을 확인했다.</span></li>
+ </ul>
+ <div class="dark-panel"><p><b>검증 판정</b> · 알림 발송만 성공한 것이 아니라, 사용자 응답이 제품의 핵심 기록 상태로 이동했다. 이 사례는 단일 사용자 실사용 검증이며 일반적인 건강 효과를 의미하지 않는다.</p></div>
+ <div class="meta-line"><span>EVIDENCE · OBSERVED ON 05:30 KST</span><span>SLIDE · 04</span></div>
+</section>
+
+<section class="slide" data-slide="5" aria-label="5장 검증 3 시간 미기록">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">VALIDATION · 03</span><span class="corner c-br">SLIDE · 05</span>
+ <div class="kicker"><span class="hairline"></span>04 · HONEST DATA</div>
+ <h2 class="accent">기록되지 않은 시간은<br><span class="alt">만들어내지 않았다.</span></h2>
+ <div class="grid-2">
+  <div><div class="label">관찰 결과</div><blockquote class="quote">3km 러닝은 반영되었지만<br>운동 시간은 기록되지 않음.</blockquote><p class="small-note">사용자 응답에 시간이 없었으므로, 시스템은 duration을 임의 계산하지 않고 누락 상태로 남긴다.</p></div>
+  <div><div class="label">대시보드 표현</div><table class="data-table"><thead><tr><th>항목</th><th>상태</th><th>처리</th></tr></thead><tbody><tr><td>운동 종류</td><td>러닝</td><td>완료 반영</td></tr><tr><td>거리</td><td>3km</td><td>응답에서 추출</td></tr><tr><td>운동 시간</td><td>미기록</td><td>추정하지 않음</td></tr></tbody></table></div>
+ </div>
+ <div class="dark-panel"><p><b>검증 의미</b> · “반영됨”과 “완전한 데이터”를 구분했다. 결과를 좋게 보이게 만드는 것보다, 누락과 확인 필요 상태를 사용자에게 드러내는 것을 우선했다.</p></div>
+ <div class="meta-line"><span>DATA RULE · NO UNSOURCED INFERENCE</span><span>SLIDE · 05</span></div>
+</section>
+
+<section class="slide" data-slide="6" aria-label="6장 에이전트 작업 기록">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">AGENT LOG</span><span class="corner c-br">SLIDE · 06</span>
+ <div class="kicker"><span class="hairline"></span>05 · AGENT WORK LOG</div>
+ <h2 class="accent">에이전트에게 시킨 일과<br><span class="alt">사람이 확인한 경계</span></h2>
+ <div class="grid-3">
+  <article class="card"><div class="label">시킨 것</div><h3>연결 구현</h3><p>Telegram 수신, 완료 응답 파싱, Bridge 저장, 대시보드 반영, 판단 로그 표시를 연결했다.</p></article>
+  <article class="card"><div class="label">내가 확인·고친 것</div><h3>사실의 경계</h3><p>05:30 수신과 3km 반영을 직접 확인했다. 시간 정보가 없으므로 시간은 입력되지 않은 상태로 남겼다.</p></article>
+  <article class="card"><div class="label">막힌 곳과 복구</div><h3>누락을 오류로 숨기지 않기</h3><p>운동 시간 필드가 비어 있는 사례가 발생했다. 기록 자체는 유지하고 “시간 미기록”으로 표시하는 방식으로 복구했다.</p></article>
+ </div>
+ <div class="dark-panel"><p><b>역할 분담</b> · 에이전트는 연결·파싱·표시를 수행하고, 사람은 실제 수신·반영 결과와 데이터가 과장되지 않았는지를 확인한다.</p></div>
+ <div class="meta-line"><span>HUMAN CHECK · AGENT EXECUTION</span><span>SLIDE · 06</span></div>
+</section>
+
+<section class="slide" data-slide="7" aria-label="7장 앞으로의 계획">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">NEXT · MEASURE</span><span class="corner c-br">SLIDE · 07</span>
+ <div class="kicker"><span class="hairline"></span>06 · NEXT PLAN</div>
+ <h2 class="accent">다음은 연결의 성공을 넘어<br><span class="alt">개입의 효과</span>를 측정한다.</h2>
+ <div class="timeline"><div><strong>01 · 안정화</strong><p>Telegram 완료 문장의 거리·시간·페이스 추출을 분리하고, 누락 필드를 확인 화면에 명확히 표시한다.</p></div><div><strong>02 · 반복 검증</strong><p>05:30 알림, 무응답 후속, 사용자 응답, 중복 저장 방지를 여러 날짜에 재현한다.</p></div><div><strong>03 · 효과 측정</strong><p>개입 전 2주와 개입 후 4주를 비교해 제안 수용률·완료율·알림 피로도를 기록한다.</p></div></div>
+ <div class="dark-panel"><p><b>확장 방향</b> · Google Calendar는 운동 가능한 시간 추천을 위한 읽기 전용으로 유지하고, 캘린더에 일정을 자동으로 쓰는 기능은 사용자 승인과 별도 검증 뒤에 다룬다.</p></div>
+ <div class="meta-line"><span>ROADMAP · REPEATABLE EVIDENCE</span><span>SLIDE · 07</span></div>
+</section>
+
+<section class="slide" data-slide="8" aria-label="8장 데모 및 마무리">
+ <span class="corner c-tl">DANTE LABS · 2026</span><span class="corner c-tr">CLASS · 02</span><span class="corner c-bl">DEMO · LIVE</span><span class="corner c-br">SLIDE · 08</span>
+ <div class="kicker"><span class="hairline"></span>07 · DEMO &amp; CLOSE</div>
+ <h2 class="accent">수업 중 라이브 시연</h2>
+ <p class="body-copy">05:30 알림 확인 → 3km 러닝 응답 → 대시보드 반영 → 시간 미기록 상태 확인</p>
+ <div class="dark-panel"><p><b>마무리</b> · LogFit MVP는 운동 기록을 대신 만들어내는 시스템이 아니라, 실제 행동과 확인 가능한 근거를 연결하는 Agent를 검증했다.</p></div>
+ <p class="body-copy" style="font-size:24px">02분반 · U2026032 · 김지혜<br>제출 링크 · 브라우저 확인 후 결정</p>
+ <div class="meta-line"><span>LOGFIT · IMPLEMENTATION RESULT</span><span>SLIDE · 08 · END</span></div>
+</section>
+
+<nav class="controls" aria-label="슬라이드 이동"><button id="prev" type="button" aria-label="이전 슬라이드">이전</button><span id="slide-status" aria-live="polite">1 / 8</span><button id="next" type="button" aria-label="다음 슬라이드">다음</button><button class="dot" type="button" data-go="1" aria-label="1장" aria-current="true"></button><button class="dot" type="button" data-go="2" aria-label="2장"></button><button class="dot" type="button" data-go="3" aria-label="3장"></button><button class="dot" type="button" data-go="4" aria-label="4장"></button><button class="dot" type="button" data-go="5" aria-label="5장"></button><button class="dot" type="button" data-go="6" aria-label="6장"></button><button class="dot" type="button" data-go="7" aria-label="7장"></button><button class="dot" type="button" data-go="8" aria-label="8장"></button></nav>
+<script>
+'use strict';
+(function(){var slides=[].slice.call(document.querySelectorAll('.slide')),dots=[].slice.call(document.querySelectorAll('.dot')),current=0;function render(index){current=Math.max(0,Math.min(slides.length-1,index));slides.forEach(function(s,i){s.classList.toggle('active',i===current)});dots.forEach(function(d,i){d.setAttribute('aria-current',String(i===current))});document.getElementById('slide-status').textContent=(current+1)+' / '+slides.length;document.getElementById('prev').disabled=current===0;document.getElementById('next').disabled=current===slides.length-1;document.title='LogFit MVP 구현 결과 초안 · '+(current+1)+' / '+slides.length}document.getElementById('prev').addEventListener('click',function(){render(current-1)});document.getElementById('next').addEventListener('click',function(){render(current+1)});dots.forEach(function(d){d.addEventListener('click',function(){render(Number(d.getAttribute('data-go'))-1)})});document.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')render(current-1);if(e.key==='ArrowRight')render(current+1);if(e.key==='Home')render(0);if(e.key==='End')render(slides.length-1)});render(0)}());
+</script>
+</body>
+</html>

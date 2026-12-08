@@ -1,0 +1,27 @@
+name = "logfit-sync"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+routes = [
+  { pattern = "logfit.jiheylab.com", custom_domain = true }
+]
+
+# 주간 리포트: 매주 일요일 20:30 KST (= 11:30 UTC)
+# 아침 운동 제안: 매일 05:30 KST (= 전날 20:30 UTC)
+# 저녁 운동 확인: 매일 21:30 KST (= 12:30 UTC)
+[triggers]
+crons = ["30 11 * * SUN", "30 20 * * *", "30 12 * * *"]
+
+[vars]
+# 웹푸시 VAPID 공개키 (비공개키는 wrangler secret VAPID_PRIVATE_KEY)
+VAPID_PUBLIC_KEY = "BJvcjfrH3PctJ-4Rxm4ibKbFz1M5jPfTwJleYdjy57QaZh3ouf4sj02_gIwtjkB3zwU-u04Cz2gams6mpsC-56Y"
+
+# build.sh가 저장소 루트의 PWA 파일을 public/으로 복사한다. 배포 전 실행 필요.
+[assets]
+directory = "./public"
+
+[[kv_namespaces]]
+binding = "LOGFIT_KV"
+id = "c8871ee5ef9444faa67b0f93b39910e6"

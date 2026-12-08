@@ -1,5 +1,43 @@
 # Verification results
 
+## 2026-12-06 (KST) — LogFit 2.0 b34: 실패 방지 안전장치 검증
+
+라이브 검증은 가상 날짜·가상 입력만 사용했고, 생성된 테스트 데이터는 검증 직후 서버에서 제거해 원상복구했다. 동기화 토큰, API 키, 개인 기록 내용은 이 문서와 수집 과정 어디에도 노출하지 않았다 (응답 로그는 건수 집계만 기록).
+
+### 재현 가능한 정적 검사 (저장소 루트에서)
+
+```bash
+node --test tests/
+```
+
+| 검사 | 기대 | 실제 | 결과 |
+|---|---|---|---|
+| 전체 회귀 테스트 | 모두 통과 | `tests 47 / pass 47 / fail 0` | PASS |
+| 안전장치 테스트 `tests/logfit-safeguards.test.js` | 4개 통과 | 4 PASS | PASS |
+
+`logfit-safeguards.test.js`는 배포된 `index.html`의 스크립트 블록을 그대로 추출해 Node vm에서 실행하므로, 아래 안전장치가 실제 출하 코드에서 성립함을 검사한다:
+
+1. **"할게"(계획 의사)만으로 완료 기록이 저장되지 않는다** — 계획은 `scheduled`로만 등록되고 기록 0건, 명시적 `completePlan` 후에만 기록 1건 생성.
+2. **제안 응답 저장 경로** — 그대로(keep) → 계획 등록, 쉬기(rest) → 휴식 기록.
+3. **못 했어요(skip)** — `skipped` 처리되어 대기 목록에서 제외되고 완료로 저장되지 않음.
+4. **삭제·복원·수정이 `updated_at`을 남김** — 기기 간 "나중 수정 승리" 병합(b33)의 전제.
+
+### 라이브 검증 (https://logfit.jiheylab.com, b34 = `ecd149e`)
+
+| 검사 | 방법 | 실제 | 결과 |
+|---|---|---|---|
+| 배포 버전 일치 | `GET /version.txt` vs git | `ecd149e` (앱 코드 최신 커밋과 일치; 이후 커밋은 문서만 변경) | PASS |
+| 상태 확인 | `GET /api/health` | `{"ok":true}` | PASS |
+| **당일 시간 제약 → 대안 변경** | `POST /api/agent/suggest` (가상 날짜 2026‑12‑20, `constraint_min: 20`) | `duration_min: 20` (제약 이내), `constraint_min: 20` 에코, `reason_line`: "오늘은 운동할 시간이 20분뿐이라 짧고 효율적인 전신 근력 서킷으로 골랐어요" | PASS |
+| **중복 응답 멱등** | `POST /api/suggest/respond`를 같은 가상 날짜(2026‑01‑01)로 2회(keep → short) | 해당 날짜 항목 정확히 1건, 마지막 선택(short)만 유지, 전체 로그 날짜 중복 0건 | PASS |
+| 검증 데이터 원상복구 | 가상 응답 항목·가상 날짜 제안 캐시 제거 | 응답 로그가 검증 전 상태로 복원됨 | PASS |
+
+**응답 후 후속 알림 없음(설계 검증)**: 저녁 21:30 확인 푸시(`worker/src/index.js`의 `eveningCheck`)는 당일 `status === 'scheduled'`인 계획이 있을 때만 발송된다. "쉬래요" 응답은 휴식 기록만 만들고 계획을 만들지 않으므로 저녁 푸시가 가지 않고, "그대로/짧게"로 등록한 계획도 완료·skip 처리하면 발송 대상에서 빠진다. LLM을 쓰지 않는 결정적 로직이다.
+
+---
+
+## 2026-10-23 (KST) — 초기 로컬 데모 마일스톤 (이력 보존)
+
 Date: 2026-10-23 (KST)
 
 All data below is synthetic. The browser run used a fixed synthetic sentence and a cleared local storage area; no personal records, secrets, tokens, or API keys were used.
@@ -16,7 +54,7 @@ All data below is synthetic. The browser run used a fixed synthetic sentence and
 
 ## Browser evidence
 
-Browser: local `index.html`, desktop viewport 1280x577 and narrow viewport 390x844. Durable verbatim harness output and DOM assertions are stored under [`docs/evidence/`](evidence/). No temporary screenshot path is used as evidence.
+Browser: local `index.html`, desktop viewport 1280x577 and narrow viewport 390x844. Durable verbatim harness output and DOM assertions are stored under [`docs/evidence/`](evidence/). No local absolute path is used as evidence.
 
 ### Run 1 — core complex sentence
 

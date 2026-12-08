@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogFit 앱 운동기록 OCR 우선 개발 계획</title>
+<style>
+:root{--ink:#172033;--muted:#64748b;--line:#e2e8f0;--blue:#2563eb;--soft:#eff6ff;--bg:#f8fafc;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.7}.wrap{max-width:980px;margin:0 auto;padding:44px 24px 80px}header{background:#172554;color:white;border-radius:24px;padding:34px 36px;margin-bottom:24px}h1{margin:0 0 8px;font-size:32px;line-height:1.3}header p{margin:0;color:#bfdbfe}section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px 30px;margin:18px 0}h2{margin:0 0 14px;font-size:22px}h3{margin:22px 0 6px;color:#1e40af;font-size:17px}p{margin:8px 0}ul{margin:8px 0 8px 20px;padding:0}.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--soft);padding:18px;border-radius:14px;font-weight:700;color:#1d4ed8}.flow span{background:white;border:1px solid #bfdbfe;border-radius:10px;padding:8px 12px}.arrow{color:#60a5fa}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}th{background:#f8fafc;color:#475569}code{background:#f1f5f9;border-radius:5px;padding:2px 5px}pre{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px;overflow:auto}.priority{border-left:5px solid var(--blue);padding-left:16px;margin:18px 0}.badge{display:inline-block;background:#dbeafe;color:#1d4ed8;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}.note{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:14px}.done{color:#166534}.footer{color:var(--muted);font-size:13px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>LogFit 앱 운동기록 OCR 우선 개발 계획</h1><p>중간과제 feedback 반영 · 외부 앱 연동보다 사진 OCR 확인 흐름을 먼저 구현</p></header>
+<section><h2>핵심 결정</h2><p>기말 구현은 다중 사용자 SaaS가 아니라 앱처럼 동작하는 개인용 프로토타입으로 한다. Telegram은 보조 알림 채널로 두고, 핵심 input은 LogFit 앱에서 처리한다.</p><div class="flow"><span>운동 결과 사진</span><b class="arrow">→</b><span>OCR 분석</span><b class="arrow">→</b><span>사용자 확인·수정</span><b class="arrow">→</b><span>기록 저장</span><b class="arrow">→</b><span>코칭 반영</span></div></section>
+<section><h2>개발 우선순위</h2>
+<div class="priority"><h3>1순위 · 운동 결과 사진 업로드</h3><ul><li>사진 첨부·미리보기·삭제·재선택</li><li>사용자 확인 전에는 확정 기록으로 저장하지 않음</li><li>기말 시연은 개인정보가 제거된 합성 이미지 사용</li></ul></div>
+<div class="priority"><h3>2순위 · OCR 분석</h3><p>초기에는 운동 종류, 거리, 운동 시간, 평균 페이스만 추출한다.</p><pre>이미지 → 러닝 · 5.02km · 32분 30초 · 평균 페이스 6분 28초/km</pre><p>읽지 못한 값은 빈칸으로 두고 임의 추정하지 않는다.</p></div>
+<div class="priority"><h3>3순위 · OCR 결과 확인·수정</h3><pre>운동: 러닝
+거리: 5.02km
+시간: 32분 30초
+평균 페이스: 6분 28초/km
+출처: 사진 OCR
+
+[수정] [저장] [취소]</pre><p>OCR 결과는 <code>pending</code>으로 시작하고, 사용자가 확인한 뒤 <code>confirmed</code>로 변경한다.</p></div>
+<div class="priority"><h3>4순위 · 기존 기록 구조와 연결</h3><pre>source: photo_ocr
+activity: running
+distance_km: 5.02
+duration_min: 32.5
+pace_sec_per_km: 388
+confirmation: confirmed</pre><p>기존 자연어 기록과 같은 dashboard·주간 집계에 반영하고, 중복 저장을 차단한다.</p></div>
+<div class="priority"><h3>5순위 · 주간 계획 vs 실제 반영</h3><ul><li>OCR 확정 운동을 실제 완료 운동으로 표시</li><li>계획이 없던 날은 “계획 없이 한 운동”으로 표시</li><li><code>&lt;</code>·<code>&gt;</code> 주간 이동으로 이전·다음 주 조회</li></ul></div>
+<div class="priority"><h3>6순위 · 다음날 코칭 반영</h3><p>전날 OCR 기록을 날씨·일정·최근 기록과 함께 다음날 제안의 근거로 사용한다.</p></div>
+<div class="priority"><h3>7순위 · 음성 입력</h3><p>OCR 흐름 안정화 후 음성→텍스트→기존 자연어 parser→확인·저장 순서로 구현한다.</p></div>
+<div class="priority"><h3>8순위 · 외부 운동앱 연동</h3><p>Nike Run Club·Freeletics·Strava·HealthKit·Health Connect는 기말 이후 검토한다. 우선은 CSV·JSON 샘플 import만 별도 검토한다.</p></div>
+</section>
+<section><h2>데이터 원칙</h2><ul><li><code>source</code>를 반드시 기록한다: manual, voice, photo_ocr, app_import</li><li>외부 데이터가 없는 값을 AI가 만들지 않는다.</li><li>OCR·수동 입력값이 충돌하면 자동 선택하지 않고 확인을 요청한다.</li><li>원본 사진 저장 여부는 사용자가 선택한다.</li><li>사진·OCR 결과는 일반 대화 메모리가 아닌 LogFit 기록 영역에서만 처리한다.</li></ul></section>
+<section><h2>검증 조건</h2><table><tr><th>상황</th><th>기대 결과</th></tr><tr><td>정상 이미지</td><td>운동명·거리·시간·페이스 추출 후 확인 카드 표시</td></tr><tr><td>부분 이미지</td><td>읽은 값만 표시하고 나머지는 확인 필요</td></tr><tr><td>흐린 이미지</td><td>분석 실패 표시, 임의 기록 생성 금지</td></tr><tr><td>중복 이미지</td><td>동일 운동 중복 저장 방지</td></tr><tr><td>충돌 데이터</td><td>사진과 수동 입력값을 비교해 사용자에게 선택 요청</td></tr><tr><td>코칭 연결</td><td>확정 전에는 집계하지 않고, 확정 후 다음날 근거로 사용</td></tr></table></section>
+<section><h2>기말 시연</h2><ol><li>앱에서 운동 결과 사진 업로드</li><li>OCR로 운동명·거리·시간·페이스 추출</li><li>사용자가 오류 수정 후 저장</li><li>주간 계획 vs 실제에 완료 운동 반영</li><li><code>&lt;</code> 버튼으로 이전 주 조회</li><li>다음날 코칭에 확정 기록 반영</li><li>외부 앱 직접 연동은 향후 확장으로 설명</li></ol></section>
+<section class="note"><strong>첫 개발 단위</strong><p>운동 결과 사진 1장을 업로드하면 OCR로 운동기록 후보를 만들고, 사용자가 확인·수정한 뒤 LogFit 기록과 코칭 근거로 저장한다.</p></section>
+<p class="footer">Wiki page: LogFit 앱 운동기록 OCR 우선 개발 계획 · 기존 LogFit 기획안은 보존됨</p>
+</div>
+</body>
+</html>
