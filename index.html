@@ -209,6 +209,7 @@ button{font-family:inherit;cursor:pointer}
 .deleted-box summary{font-size:12px;color:var(--muted);cursor:pointer;padding:4px 0}
 .manage-row.deleted{opacity:.75;background:#FEF2F2;border-color:#FECACA;margin-top:8px}
 .manage-row .row-restore{height:34px;padding:0 12px;border:1px solid #86EFAC;border-radius:8px;background:#fff;color:#15803D;font-weight:700;font-size:12px;white-space:nowrap}
+.manage-more{width:100%;margin-top:6px;height:38px;border:1px dashed var(--line);border-radius:12px;background:#fff;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .today-chip .plan-complete{height:30px;padding:0 12px;border:0;border-radius:999px;background:#16A34A;color:#fff;font-weight:700;font-size:12px}
 .cal-windows{display:flex;flex-direction:column;gap:8px}
 .cal-slot{display:flex;justify-content:space-between;align-items:center;background:#F3F4F6;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
@@ -303,7 +304,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b44</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b45</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1642,6 +1643,7 @@ button{font-family:inherit;cursor:pointer}
       if (window.LogFitRecords && typeof window.LogFitRecords.remove === 'function' && window.LogFitRecords.remove(btn.dataset.delRecord)) load();
     };
   }
+  var manageExpanded = false;
   function renderRecordManage(state) {
     var host = document.querySelector('[data-logfit="record-manage"]');
     if (!host) return;
@@ -1649,7 +1651,12 @@ button{font-family:inherit;cursor:pointer}
     if (host.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     var list = (state.records || []).slice().sort(function (a, b) {
       return String(b.record_date || '').localeCompare(String(a.record_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    }).slice(0, 30);
+    }).slice(0, 100);
+    // 기본은 최근 7건만 — 기록이 쌓여도 화면이 한없이 길어지지 않게 하고, 나머지는 더 보기로 편다.
+    var shown = manageExpanded ? list : list.slice(0, 7);
+    var moreHtml = list.length > shown.length
+      ? '<button type="button" class="manage-more" data-manage-more>지난 기록 ' + (list.length - shown.length) + '건 더 보기</button>'
+      : (manageExpanded && list.length > 7 ? '<button type="button" class="manage-more" data-manage-less>최근 7건만 보기</button>' : '');
     // 최근 삭제: 소프트 삭제된 기록을 복원할 수 있게 보여준다 (localStorage 원본에서 읽음).
     var deletedList = [];
     try { deletedList = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).filter(function (r) { return r && r.deleted; }).slice(-10).reverse(); } catch (error) { deletedList = []; }
@@ -1660,11 +1667,15 @@ button{font-family:inherit;cursor:pointer}
         }).join('') + '</details>'
       : '';
     if (!list.length && !deletedList.length) { host.innerHTML = '<div class="empty">기록이 없어요.</div>'; return; }
-    host.innerHTML = list.map(function (r) {
+    host.innerHTML = shown.map(function (r) {
       return '<div class="manage-row" data-record-id="' + esc(r.id || '') + '"><span class="d">' + esc(String(r.record_date || '').slice(5)) + '</span><span class="n">' + emoji(r.exercise_type || r.item, r.type) + ' ' + esc(nameOf(r)) + '</span>'
         + (r.type === 'exercise' ? '<input class="m" type="number" min="0" inputmode="numeric" value="' + (r.duration_min == null ? '' : r.duration_min) + '" aria-label="운동 시간(분)"><span class="u">분</span>' : '')
         + '<button type="button" class="row-del" data-del-record="' + esc(r.id || '') + '">삭제</button></div>';
-    }).join('') + deletedHtml;
+    }).join('') + moreHtml + deletedHtml;
+    var moreBtn = host.querySelector('[data-manage-more]');
+    if (moreBtn) moreBtn.onclick = function () { manageExpanded = true; renderRecordManage(state); };
+    var lessBtn = host.querySelector('[data-manage-less]');
+    if (lessBtn) lessBtn.onclick = function () { manageExpanded = false; renderRecordManage(state); };
     host.querySelectorAll('[data-restore-record]').forEach(function (btn) {
       btn.onclick = function () {
         if (window.LogFitRecords && typeof window.LogFitRecords.restore === 'function' && window.LogFitRecords.restore(btn.dataset.restoreRecord)) load();
