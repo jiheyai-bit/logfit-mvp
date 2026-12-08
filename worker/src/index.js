@@ -1,4 +1,4 @@
-import { handleAgentParse, handleAgentCoach, handleAgentSuggest, runMorningSuggestion } from './agent.js';
+import { handleAgentParse, handleAgentCoach, handleAgentSuggest, runMorningSuggestion, pushTodaySuggestion } from './agent.js';
 import { generateWeeklyReport, loadLatestReport, kstToday } from './report.js';
 import { addSubscription, removeSubscription, sendPushToAll } from './push.js';
 
@@ -115,10 +115,11 @@ export default {
     const isReportRoute = url.pathname === '/api/report/latest' || url.pathname === '/api/report/run';
     const isPushRoute = url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe' || url.pathname === '/api/push/test';
     const isRespondRoute = url.pathname === '/api/suggest/respond';
+    const isSuggestPushRoute = url.pathname === '/api/suggest/push';
     const isOpsRoute = url.pathname === '/api/ops/failures';
     const isConfigRoute = url.pathname === '/api/config';
     const isBodyRoute = url.pathname === '/api/body';
-    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isOpsRoute && !isConfigRoute && !isBodyRoute) {
+    if (url.pathname !== '/api/records' && !isAgentRoute && !isReportRoute && !isPushRoute && !isRespondRoute && !isSuggestPushRoute && !isOpsRoute && !isConfigRoute && !isBodyRoute) {
       return jsonResponse({ error: 'not_found' }, 404);
     }
 
@@ -196,6 +197,17 @@ export default {
       let log = [];
       try { log = JSON.parse((await env.LOGFIT_KV.get('ops.failures.v1')) || '[]'); } catch (error) { log = []; }
       return jsonResponse({ failures: Array.isArray(log) ? log : [] });
+    }
+
+    // 아침 제안 푸시 수동 재발송 — 크론 실패 시 복구 통로이자 시연용. 캐시된 제안을 그대로 보낸다.
+    if (isSuggestPushRoute) {
+      if (request.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      if (!env.ANTHROPIC_API_KEY) return jsonResponse({ error: 'agent_not_configured' }, 503);
+      try {
+        return jsonResponse(await pushTodaySuggestion(env, kstToday(), sendPushToAll));
+      } catch (error) {
+        return jsonResponse({ error: 'push_error', message: String(error && error.message || error).slice(0, 300) }, 502);
+      }
     }
 
     // 오늘 제안에 대한 응답(그대로/짧게/쉬기) 기록 — 코치 효과 지표의 원천 데이터.

@@ -254,7 +254,22 @@ export async function handleAgentSuggest(body, env) {
 export async function runMorningSuggestion(env, today, sendPushToAll) {
   const result = await handleAgentSuggest({ today, force: true, context: 'morning' }, env);
   if (result.status !== 200 || !result.body.suggestion) return { error: 'suggest_failed' };
-  const s = result.body.suggestion;
+  return sendSuggestionPush(env, result.body.suggestion, sendPushToAll);
+}
+
+// 수동 재발송: 캐시된 오늘 제안을 그대로 푸시로 보낸다 (크론 실패 복구·시연용, 재생성 없음).
+export async function pushTodaySuggestion(env, today, sendPushToAll) {
+  let s = null;
+  try { s = JSON.parse((await env.LOGFIT_KV.get('suggest.v2.' + today)) || 'null'); } catch (error) { s = null; }
+  if (!s || !s.headline) {
+    const result = await handleAgentSuggest({ today }, env);
+    if (result.status !== 200 || !result.body.suggestion) return { error: 'suggest_failed' };
+    s = result.body.suggestion;
+  }
+  return sendSuggestionPush(env, s, sendPushToAll);
+}
+
+async function sendSuggestionPush(env, s, sendPushToAll) {
   const w = s.weather;
   const weatherLine = w && w.temp_max_c != null
     ? ' (' + (w.location_name || '서울') + ' ' + Math.round(w.temp_min_c) + '~' + Math.round(w.temp_max_c) + '℃' + (w.precipitation_probability_pct != null ? ', 강수 ' + w.precipitation_probability_pct + '%' : '') + ')'
