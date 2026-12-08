@@ -307,7 +307,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b50</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b51</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2439,16 +2439,25 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
+          // 오늘 운동을 이미 완료했으면 등록 버튼을 숨긴다 — 완료 후 「그대로 할게요」를 누르면 중복 계획이 생긴다.
+          var doneToday = false;
+          try {
+            doneToday = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).some(function (r) {
+              return r && !r.deleted && r.type === 'exercise' && r.completion === 'completed' && r.record_date === s.date;
+            });
+          } catch (error) {}
           box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · ' + esc((w && w.location_name) || '서울') + ' ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
             + '<strong>' + esc(s.headline) + '</strong>'
             + '<span>' + esc(s.detail) + '</span>'
             + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')
             + '<div class="next-actions suggest-actions">' + (answered && doneLabel[answered]
               ? '<span class="suggest-done">' + doneLabel[answered] + '</span>'
+              : doneToday
+              ? '<span class="suggest-done">💪 오늘 운동은 이미 완료했어요 · 계획 등록은 생략할게요</span>'
               : '<button type="button" class="btn-primary" data-suggest-choice="keep">그대로 할게요</button>'
                 + '<button type="button" class="btn-ghost" data-suggest-choice="short">짧게 ' + shortMinutes(s.duration_min) + '분</button>'
                 + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>'
-            + (answered ? '' : '<div class="suggest-constraint">'
+            + (answered || doneToday ? '' : '<div class="suggest-constraint">'
               + (s.time_label !== '저녁' ? '<button type="button" class="constraint-toggle" data-suggest-evening>🌙 ' + esc(s.time_label || '아침') + ' 말고 저녁에 할래요</button>' : '')
               + '<button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
               + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>')
