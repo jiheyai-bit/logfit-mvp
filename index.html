@@ -304,7 +304,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b45</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b46</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -446,7 +446,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="body-stats" data-logfit="body-stats"></div>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>학습된 선호</h2><p class="sub">Hermes 메모리</p></div></div>
+        <div class="card-head"><div><h2>학습된 선호</h2><p class="sub">제안 응답에서 학습한 나만의 규칙</p></div></div>
         <div class="mem" data-logfit="memory-rules"></div>
       </section>
       <section class="card">
@@ -470,6 +470,7 @@ button{font-family:inherit;cursor:pointer}
       </section>
       <section class="card">
         <div class="card-head"><div><h2>서버 동기화</h2><p class="sub">Cloudflare Worker로 기록·일정 동기화</p></div></div>
+        <p class="muted" style="margin:0 0 4px">앱만 체험할 때는 비워 두세요 (기록은 이 기기에만 저장돼요). AI 제안·푸시·동기화까지 쓰려면 저장소의 docs/SETUP_GUIDE.md 대로 내 서버를 만들고 그 토큰을 넣어주세요.</p>
         <label>서버 주소<input id="logfit-sync-endpoint" type="url" placeholder="비워두면 현재 도메인 사용" autocomplete="off"></label>
         <label>동기화 토큰<input id="logfit-sync-token" type="password" placeholder="SYNC_TOKEN 값" autocomplete="off"></label>
         <div class="review-actions">
@@ -2831,12 +2832,14 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     if (!session) return;
     clearInterval(session.timer);
     var mins = Math.max(1, Math.round(session.elapsed / 60));
-    recordSession(mins);
+    // "다음 자세"로 눌러보기만 한 둘러보기(5분 미만)는 기록하지 않는다 — 1분짜리 가짜 기록 방지.
+    var tooShort = session.elapsed < 300;
+    if (!tooShort) recordSession(mins);
     vibrate([120, 80, 120]);
     var main = session.el.querySelector('.yoga-main');
     if (main) main.innerHTML = '<div class="yoga-done-wrap"><div class="yoga-avatar">' + CLOUD_SVG + '<div class="yoga-mat"></div></div>'
       + '<div class="yoga-name">수련 완료 🙏</div>'
-      + '<span class="yoga-cue">약 ' + mins + '분 · 운동 기록에 저장했어요. 아바타 성장에도 반영돼요.</span>'
+      + '<span class="yoga-cue">' + (tooShort ? '둘러보기였나요? 5분 미만이라 기록하지 않았어요.' : '약 ' + mins + '분 · 운동 기록에 저장했어요. 아바타 성장에도 반영돼요.') + '</span>'
       + '<div class="yoga-controls"><button type="button" class="yoga-primary" data-yoga-close>닫기</button></div></div>';
     var bottom = session.el.querySelector('.yoga-bottom');
     if (bottom) bottom.innerHTML = '';
