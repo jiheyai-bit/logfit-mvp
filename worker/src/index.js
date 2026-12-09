@@ -217,6 +217,12 @@ export default {
       try { body = await request.json(); } catch (error) { return jsonResponse({ error: 'invalid_json' }, 400); }
       const choice = ['keep', 'short', 'rest'].includes(body.choice) ? body.choice : null;
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? body.date : null;
+      // 빈 본문이면 응답 이력 조회 — 주간 탭의 코치 효과 카드가 읽는다 (/api/config와 같은 패턴).
+      if (!choice && !date) {
+        let log = [];
+        try { log = JSON.parse((await env.LOGFIT_KV.get('suggest.responses.v1')) || '[]'); } catch (error) { log = []; }
+        return jsonResponse({ responses: Array.isArray(log) ? log : [] });
+      }
       if (!choice || !date) return jsonResponse({ error: 'invalid_response' }, 400);
       let log = [];
       try { log = JSON.parse((await env.LOGFIT_KV.get('suggest.responses.v1')) || '[]'); } catch (error) { log = []; }
