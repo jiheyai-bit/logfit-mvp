@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b57</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b58</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2360,15 +2360,23 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     var box = document.querySelector('[data-logfit="ai-suggest"]');
     if (!box || typeof window.logfitAgentFetch !== 'function') return;
     var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); };
-    var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+    function kstNow() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); }
+    var today = kstNow();
+    var shownDate = null; // 지금 카드에 그려진 제안의 날짜
     // body에 constraint_min을 넣으면 서버가 그 시간에 맞는 제안을 새로 만든다 (2단계: 당일 제약).
     function fetchSuggest(extra) {
+      today = kstNow();
       return window.logfitAgentFetch('/api/agent/suggest', Object.assign({ today: today, profile: loadProfile() }, extra || {}))
         .then(function (result) {
           var s = result && result.suggestion;
-          if (s && s.headline) render(s);
+          if (s && s.headline) { shownDate = s.date || today; render(s); }
         });
     }
+    // PWA는 백그라운드에서 며칠씩 살아 있어, 자정을 넘겨 깨어나면 전날 제안이 남는다.
+    // 화면이 다시 보일 때 날짜가 바뀌었으면 오늘 제안으로 교체한다.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && shownDate && shownDate !== kstNow()) fetchSuggest().catch(function () {});
+    });
     // 토큰이 없는 로컬 모드(처음 둘러보는 사람)나 서버 오류 시, 빈 파란 카드 대신 안내를 채운다.
     fetchSuggest().catch(function (error) {
       var noToken = /토큰을 먼저 저장/.test(String((error && error.message) || ''));
@@ -2450,26 +2458,32 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         function paint() {
           var answered = null;
           try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
-          // 오늘 운동을 이미 완료했으면 등록 버튼을 숨긴다 — 완료 후 「그대로 할게요」를 누르면 중복 계획이 생긴다.
-          var doneToday = false;
+          // 오늘 완료한 운동 목록 — 완료 후에는 권유 대신 "오늘 운동 완료" 상태를 보여준다.
+          // (완료했는데 "~어때요?" 버튼이 남아 있으면 중복 계획이 생기고, 밤까지 권유가 남아 어색하다)
+          var doneList = [];
           try {
-            doneToday = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).some(function (r) {
+            doneList = (JSON.parse(localStorage.getItem('logfit.records.v1') || '[]') || []).filter(function (r) {
               return r && !r.deleted && r.type === 'exercise' && r.completion === 'completed' && r.record_date === s.date;
             });
           } catch (error) {}
+          var doneToday = doneList.length > 0;
+          var doneSummary = doneList.map(function (r) {
+            var name = String(r.exercise_type || r.item || '운동').slice(0, 14);
+            return name + (r.duration_min ? ' ' + r.duration_min + '분' : '');
+          }).slice(0, 3).join(' + ');
           box.innerHTML = '<div class="eyebrow">AI 오늘 제안' + (weatherLine ? ' · ' + esc((w && w.location_name) || '서울') + ' ' + esc(weatherLine) : '') + (s.constraint_min ? ' · 오늘 ' + s.constraint_min + '분 제약' : '') + '</div>'
             + '<strong>' + esc(s.headline) + '</strong>'
             + '<span>' + esc(s.detail) + '</span>'
             + (s.reason_line ? '<span class="suggest-reason">💡 ' + esc(s.reason_line) + '</span>' : '')
-            + '<div class="next-actions suggest-actions">' + (answered && doneLabel[answered]
+            + '<div class="next-actions suggest-actions">' + (doneToday
+              ? '<span class="suggest-done">💪 오늘 운동 완료 · ' + esc(doneSummary) + '</span>'
+              : answered && doneLabel[answered]
               ? '<span class="suggest-done">' + doneLabel[answered] + '</span>'
                 + (justAccepted && answered !== 'rest' && isYogaSug
                   ? (slotMatchesNow(s.time_label)
                     ? '<span class="suggest-yoga-ask">🧘 지금 바로 아바타와 수련을 시작할까요?</span><button type="button" class="btn-primary" data-yoga-ask-go>네, 시작할게요</button><button type="button" class="btn-ghost small" data-yoga-ask-later>나중에 할게요</button>'
                     : '<span class="suggest-reason">🧘 ' + esc(s.time_label || '그때') + '이 되면 아래 수련 버튼으로 시작할 수 있어요</span>')
                   : '')
-              : doneToday
-              ? '<span class="suggest-done">💪 오늘 운동은 이미 완료했어요 · 계획 등록은 생략할게요</span>'
               : '<button type="button" class="btn-primary" data-suggest-choice="keep">그대로 할게요</button>'
                 + '<button type="button" class="btn-ghost" data-suggest-choice="short">짧게 ' + shortMinutes(s.duration_min) + '분</button>'
                 + '<button type="button" class="btn-ghost small" data-suggest-choice="rest">오늘은 쉴래요</button>') + '</div>'
