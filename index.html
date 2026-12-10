@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b65</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b66</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -3216,6 +3216,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       if (session.elapsed >= 300) {
         var mins = Math.round(session.elapsed / 60);
         if (window.confirm('지금까지 약 ' + mins + '분 수련했어요. 기록하고 종료할까요?')) recordSession(mins);
+      } else {
+        // 5분 미만 종료는 기록하지 않는다 — 조용히 닫으면 "기록된 줄 알았는데 없는" 혼란이 생기므로 분명히 알린다.
+        window.alert('5분 미만이라 운동 기록에 저장하지 않았어요.\n짧게라도 남기려면 홈에서 "요가 ' + Math.max(1, Math.round(session.elapsed / 60)) + '분 했어" 처럼 문장으로 입력해 주세요.');
       }
       close();
     };
