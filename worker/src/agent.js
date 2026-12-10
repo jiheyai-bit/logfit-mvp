@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
 import LogFitAvatar from '../../scripts/logfit-avatar.js';
+import { kstToday } from './report.js';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -47,7 +48,7 @@ function makeClient(env) {
 export async function handleAgentParse(body, env) {
   const text = String(body.text || '').trim();
   if (!text) return { status: 400, body: { error: 'empty_text' } };
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : kstToday();
   const profile = String(body.profile || '').slice(0, 500);
 
   const client = makeClient(env);
@@ -132,7 +133,7 @@ const SuggestSchema = z.object({
 });
 
 export async function handleAgentSuggest(body, env) {
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : kstToday();
   const cacheKey = 'suggest.v2.' + today;
   // 당일 제약(예: "오늘은 20분만 가능") — 있으면 캐시를 건너뛰고 새로 생성한다.
   const constraintMin = Number(body.constraint_min);
@@ -295,7 +296,7 @@ export async function handleAgentCoach(body, env) {
   if (!clean.length || clean[clean.length - 1].role !== 'user') {
     return { status: 400, body: { error: 'need_user_message' } };
   }
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || '')) ? body.today : kstToday();
   const profile = String(body.profile || '').slice(0, 500);
 
   const getFitnessState = betaZodTool({
