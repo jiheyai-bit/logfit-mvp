@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b66</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b67</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2629,6 +2629,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
             };
           });
         }
+        // 수련 종료 등 외부에서 카드를 다시 그릴 수 있게 노출 — 완료 직후 "~어때요?"가 남지 않게 한다.
+        window.logfitRepaintSuggest = paint;
         paint();
     }
   }
@@ -3093,6 +3095,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     stopMusic();
     try { if (audio.unlockEl) audio.unlockEl.pause(); } catch (error) {}
     clearYogaHash();
+    try { if (window.logfitRepaintSuggest) window.logfitRepaintSuggest(); } catch (error) {}
   }
   function finish() {
     if (!session) return;
