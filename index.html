@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b62</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b63</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1684,6 +1684,9 @@ button{font-family:inherit;cursor:pointer}
     var select = function (name) {
       Array.prototype.forEach.call(document.querySelectorAll('[data-tab-panel]'), function (panel) { panel.hidden = panel.getAttribute('data-tab-panel') !== name; });
       Array.prototype.forEach.call(buttons, function (button) { button.setAttribute('aria-selected', String(button.getAttribute('data-tab') === name)); });
+      // 입력창은 홈에서만 쓰므로 다른 탭에선 숨겨 화면을 넓게 쓴다.
+      var askForm = document.querySelector('form.ask');
+      if (askForm) askForm.hidden = name !== 'home';
       try { localStorage.setItem('logfit.ui.tab', name); } catch (error) {}
       refitLogs();
     };
