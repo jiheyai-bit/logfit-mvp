@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b60</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b62</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -480,6 +480,8 @@ button{font-family:inherit;cursor:pointer}
         <div class="review-actions">
           <button type="button" class="secondary" id="logfit-sync-save-btn">설정 저장</button>
           <button type="button" class="csv-btn" id="logfit-sync-now-btn">지금 동기화</button>
+          <button type="button" class="csv-btn" id="logfit-token-show-btn">토큰 표시</button>
+          <button type="button" class="csv-btn" id="logfit-token-copy-btn">토큰 복사</button>
         </div>
         <p class="muted" id="logfit-sync-status">동기화가 아직 설정되지 않았습니다.</p>
       </section>
@@ -1952,6 +1954,16 @@ button{font-family:inherit;cursor:pointer}
       if (status) status.textContent = '음성 입력을 지원하지 않아 텍스트로 입력해 주세요.';
       return;
     }
+    // iOS 홈 화면 앱은 웹 음성 인식이 시스템 차원에서 막힌다(Apple 정책).
+    // API가 "있는 것처럼" 보여도 실패하므로, 시도하지 않고 바로 키보드 받아쓰기로 안내한다.
+    var iosStandaloneApp = /iPad|iPhone|iPod/.test(navigator.userAgent || '') && navigator.standalone === true;
+    if (iosStandaloneApp) {
+      trigger.onclick = function () {
+        input.focus();
+        if (status) status.textContent = '아이폰 홈 화면 앱에선 키보드의 🎤 받아쓰기로 말해 주세요. 입력창에 커서를 두고 키보드 마이크를 누르면 돼요.';
+      };
+      return;
+    }
     var recognition = null;
     trigger.onclick = function () {
       if (recognition) { recognition.stop(); return; }
@@ -1985,12 +1997,8 @@ button{font-family:inherit;cursor:pointer}
       recognition.onerror = function (event) {
         if (!status) return;
         var code = event && event.error;
-        // iOS 홈 화면 앱은 자체 음성 인식이 시스템 차원에서 막히는 경우가 많다 → 키보드 받아쓰기로 안내.
-        var iosStandalone = /iPad|iPhone|iPod/.test(navigator.userAgent || '') && navigator.standalone === true;
         if (code === 'not-allowed' || code === 'service-not-allowed') {
-          status.textContent = iosStandalone
-            ? '아이폰 홈 화면 앱에선 자체 음성 인식이 제한돼요. 입력창을 누른 뒤 키보드의 🎤 받아쓰기로 말해 주세요.'
-            : '마이크 권한이 없어요. 브라우저 설정에서 마이크를 허용하거나 텍스트로 입력해 주세요.';
+          status.textContent = '마이크 권한이 없어요. 브라우저 설정에서 마이크를 허용하거나 텍스트로 입력해 주세요.';
         } else if (code === 'no-speech') {
           status.textContent = '음성이 들리지 않았어요. 다시 눌러 말해 주세요.';
         } else if (code === 'network') {
@@ -2299,6 +2307,37 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       else setStatus('동기화 토큰을 입력해 주세요. (서버 주소는 비우면 현재 도메인 사용)');
     });
     nowButton.addEventListener('click', function () { window.logfitSyncPull(); });
+
+    // 토큰 표시/복사 — 단축어 등 외부 연동에 같은 토큰을 붙여넣을 수 있게 돕는다.
+    var showButton = document.getElementById('logfit-token-show-btn');
+    var copyButton = document.getElementById('logfit-token-copy-btn');
+    if (showButton) showButton.addEventListener('click', function () {
+      var hidden = tokenInput.type === 'password';
+      tokenInput.type = hidden ? 'text' : 'password';
+      showButton.textContent = hidden ? '토큰 숨김' : '토큰 표시';
+    });
+    if (copyButton) copyButton.addEventListener('click', function () {
+      var value = tokenInput.value.trim();
+      if (!value) { setStatus('복사할 토큰이 없어요. 먼저 토큰을 입력·저장해 주세요.'); return; }
+      function fallbackCopy() {
+        try {
+          var wasPassword = tokenInput.type === 'password';
+          if (wasPassword) tokenInput.type = 'text';
+          tokenInput.focus();
+          tokenInput.setSelectionRange(0, tokenInput.value.length);
+          var ok = document.execCommand && document.execCommand('copy');
+          if (wasPassword) tokenInput.type = 'password';
+          setStatus(ok ? '토큰을 복사했어요. 단축어 헤더에 붙여넣으세요.' : '복사에 실패했어요. 「토큰 표시」 후 길게 눌러 복사해 주세요.');
+        } catch (error) {
+          setStatus('복사에 실패했어요. 「토큰 표시」 후 길게 눌러 복사해 주세요.');
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(function () {
+          setStatus('토큰을 복사했어요. 단축어 헤더에 붙여넣으세요.');
+        }, fallbackCopy);
+      } else fallbackCopy();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSyncSettings);
