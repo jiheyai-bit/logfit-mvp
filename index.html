@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b59</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b60</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1563,9 +1563,13 @@ button{font-family:inherit;cursor:pointer}
         ? '<div class="plan unplanned" title="계획 없이 한 운동: ' + esc(kinds.map(function (k) { return k[1]; }).join(', ')) + '">' + kinds.map(function (k) { return k[0]; }).join('') + (kinds.length === 1 ? '<small>' + esc(kinds[0][1]) + '</small>' : '') + '</div>'
         : plannedHtml || '<div class="plan">—</div>';
       var minutes = completed.reduce(function (sum, x) { return sum + (Number(x.duration_min) || 0); }, 0);
-      var actual = completed.length ? (minutes ? minutes + '분' : '완료') : rest ? '😴 휴식' : upcoming ? '예정' : p ? '미수행' : '휴식';
+      // 실제 칸에도 실제 한 운동의 아이콘을 보여준다 — 계획(러닝)과 다른 운동(요가)을 했을 때
+      // 분(分)만 있으면 계획한 운동을 한 것처럼 읽힌다.
+      var actualIcons = kinds.slice(0, 2).map(function (k) { return k[0]; }).join('');
+      var actual = completed.length ? (actualIcons ? actualIcons + ' ' : '') + (minutes ? minutes + '분' : '완료') : rest ? '😴 휴식' : upcoming ? '예정' : p ? '미수행' : '휴식';
+      var actualTitle = completed.length ? '실제: ' + kinds.map(function (k) { return k[1]; }).join(', ') + (minutes ? ' ' + minutes + '분' : '') : '';
       var label = status === 'done' ? '완료' : status === 'miss' ? '미수행' : status === 'adj' ? '재조정' : upcoming ? '예정' : '휴식';
-      return '<div class="day"><div class="name">' + name + '</div>' + planHtml + '<div class="act ' + status + '">' + face(status, label) + '<span>' + esc(actual) + '</span></div></div>';
+      return '<div class="day"><div class="name">' + name + '</div>' + planHtml + '<div class="act ' + status + '"' + (actualTitle ? ' title="' + esc(actualTitle) + '"' : '') + '>' + face(status, label) + '<span>' + esc(actual) + '</span></div></div>';
     }).join('');
     var sub = document.querySelector('[data-logfit="week-sub"]');
     var weekPlanCount = plans.filter(function (item) { return item.date >= monday && item.date <= sunday; }).length;
