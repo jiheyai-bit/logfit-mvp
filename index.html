@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b64</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b65</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2535,7 +2535,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         }
         function paint() {
           var answered = null;
-          try { var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null'); if (saved && saved.date === s.date) answered = saved.choice; } catch (error) {}
+          try {
+            var saved = JSON.parse(localStorage.getItem(RESP_KEY) || 'null');
+            // 제안이 응답 이후에 다시 생성됐으면(시연·재생성) 이전 응답 흔적은 지우고 버튼을 되살린다.
+            var stale = saved && s.generated_at && (!saved.at || saved.at < s.generated_at);
+            if (stale) { localStorage.removeItem(RESP_KEY); saved = null; }
+            if (saved && saved.date === s.date) answered = saved.choice;
+          } catch (error) {}
           // 오늘 완료한 운동 목록 — 완료 후에는 권유 대신 "오늘 운동 완료" 상태를 보여준다.
           // (완료했는데 "~어때요?" 버튼이 남아 있으면 중복 계획이 생기고, 밤까지 권유가 남아 어색하다)
           var doneList = [];
@@ -2614,7 +2620,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
                     raw_text: 'AI 오늘 제안(' + (choice === 'short' ? '짧게' : '그대로') + '): ' + s.headline
                   });
                 }
-                try { localStorage.setItem(RESP_KEY, JSON.stringify({ date: s.date, choice: choice })); } catch (error) {}
+                try { localStorage.setItem(RESP_KEY, JSON.stringify({ date: s.date, choice: choice, at: new Date().toISOString() })); } catch (error) {}
                 // 선택 로그는 서버에도 남긴다 (주간 리포트의 코치 효과 지표)
                 window.logfitAgentFetch('/api/suggest/respond', { date: s.date, choice: choice }).catch(function () {});
                 justAccepted = choice !== 'rest';
