@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b60</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b61</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -480,6 +480,8 @@ button{font-family:inherit;cursor:pointer}
         <div class="review-actions">
           <button type="button" class="secondary" id="logfit-sync-save-btn">설정 저장</button>
           <button type="button" class="csv-btn" id="logfit-sync-now-btn">지금 동기화</button>
+          <button type="button" class="csv-btn" id="logfit-token-show-btn">토큰 표시</button>
+          <button type="button" class="csv-btn" id="logfit-token-copy-btn">토큰 복사</button>
         </div>
         <p class="muted" id="logfit-sync-status">동기화가 아직 설정되지 않았습니다.</p>
       </section>
@@ -2299,6 +2301,37 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       else setStatus('동기화 토큰을 입력해 주세요. (서버 주소는 비우면 현재 도메인 사용)');
     });
     nowButton.addEventListener('click', function () { window.logfitSyncPull(); });
+
+    // 토큰 표시/복사 — 단축어 등 외부 연동에 같은 토큰을 붙여넣을 수 있게 돕는다.
+    var showButton = document.getElementById('logfit-token-show-btn');
+    var copyButton = document.getElementById('logfit-token-copy-btn');
+    if (showButton) showButton.addEventListener('click', function () {
+      var hidden = tokenInput.type === 'password';
+      tokenInput.type = hidden ? 'text' : 'password';
+      showButton.textContent = hidden ? '토큰 숨김' : '토큰 표시';
+    });
+    if (copyButton) copyButton.addEventListener('click', function () {
+      var value = tokenInput.value.trim();
+      if (!value) { setStatus('복사할 토큰이 없어요. 먼저 토큰을 입력·저장해 주세요.'); return; }
+      function fallbackCopy() {
+        try {
+          var wasPassword = tokenInput.type === 'password';
+          if (wasPassword) tokenInput.type = 'text';
+          tokenInput.focus();
+          tokenInput.setSelectionRange(0, tokenInput.value.length);
+          var ok = document.execCommand && document.execCommand('copy');
+          if (wasPassword) tokenInput.type = 'password';
+          setStatus(ok ? '토큰을 복사했어요. 단축어 헤더에 붙여넣으세요.' : '복사에 실패했어요. 「토큰 표시」 후 길게 눌러 복사해 주세요.');
+        } catch (error) {
+          setStatus('복사에 실패했어요. 「토큰 표시」 후 길게 눌러 복사해 주세요.');
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(function () {
+          setStatus('토큰을 복사했어요. 단축어 헤더에 붙여넣으세요.');
+        }, fallbackCopy);
+      } else fallbackCopy();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSyncSettings);
