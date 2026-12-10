@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b69</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b70</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -354,6 +354,7 @@ button{font-family:inherit;cursor:pointer}
       <section class="card home-card" data-home-card="avatar">
         <div class="card-head">
           <div><h2>나의 아바타</h2><p class="sub" data-logfit="avatar-sub">운동을 기록하면 성장해요</p></div>
+          <button type="button" class="csv-btn" data-logfit="yoga-open" style="margin-right:6px">🧘 수련</button>
           <button type="button" class="home-card-toggle" data-home-card-toggle="avatar" aria-expanded="false">열기</button>
         </div>
         <div class="avatar-panel" data-logfit="avatar-panel"><div class="empty">기록을 불러오는 중이에요.</div></div>
@@ -3245,6 +3246,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   }
   if (typeof window !== 'undefined') {
     window.LogFitYoga = { start: start, ask: ask, steps: STEPS };
+    // 아침 푸시 외의 상시 진입점: 아바타 카드의 🧘 수련 버튼 — 확인 화면(ask)을 먼저 거친다.
+    var yogaOpenBtn = document.querySelector('[data-logfit="yoga-open"]');
+    if (yogaOpenBtn) yogaOpenBtn.onclick = function () { ask(); };
     // 알림 탭·데모 직접 진입: https://logfit.jiheylab.com/#yoga — 확인 화면을 먼저 보여준다
     var openFromHash = function () { if (typeof location !== 'undefined' && location.hash === '#yoga') ask(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromHash);
