@@ -27,7 +27,7 @@ const RecordSchema = z.object({
   type: z.enum(['exercise', 'meal', 'rest']),
   record_date: z.string().describe('YYYY-MM-DD. 사용자가 날짜를 말하지 않았으면 오늘 날짜'),
   date_certainty: z.enum(['certain', 'uncertain']).describe('날짜를 확실히 알 수 있으면 certain'),
-  completion: z.enum(['completed', 'planned']).describe('이미 한 일은 completed, 할 예정이면 planned'),
+  completion: z.enum(['completed', 'planned']).describe('이미 한 일은 completed. "~할게/할께/할 예정/하려고/뛸게" 등 앞으로 하겠다는 말은 planned'),
   exercise_type: z.string().nullable().describe('운동이면 운동 이름(예: 요가, 상체 근력운동, 러닝)'),
   item: z.string().nullable().describe('식사면 음식 이름, 휴식이면 내용'),
   meal_period: z.enum(['아침', '점심', '저녁', '간식']).nullable(),
