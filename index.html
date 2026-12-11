@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b71</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b72</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -978,7 +978,7 @@ button{font-family:inherit;cursor:pointer}
       var hypothetical = /(했다면|했으면|했을\s*(?:것|거)|한다면|하면\s+(?:피곤|좋|괜찮|어렵|힘들|아마))/i.test(source);
 
       var record = !hypothetical && /(먹었어|먹었다|먹었어요|마셨어|마셨다|했어|했다|했어요|했(?:고|으며|지만)|완료|진행|기록했|남겼|쉬었어|쉬었다|기록해)/.test(source);
-      var schedule = /(?:할\s*거야|할\s*예정|할\s*계획|할\s*[게께]|하러\s*갈|갈\s*거야|뛸\s*거야|뛸\s*[게께]|계획은|계획이야|예정이야)/.test(source) && !/(계획\s*(세워|짜)|추천|정해|알려|잡아)/.test(source);
+      var schedule = /(?:할\s*거야|할\s*예정|할\s*계획|할\s*[게께]|하러\s*갈|갈\s*거야|뛸\s*거야|뛸\s*[게께]|계획은|계획이야|예정이야|예정이에요|예정입니다|예정\s*$)/.test(source) && !/(계획\s*(세워|짜)|추천|정해|알려|잡아)/.test(source);
       var request = /(계획\s*(세워|짜)|추천해|추천\s*해|정해\s*줘|알려\s*줘|운동\s*시간|일정\s*(잡아|짜)|리마인드|알림\s*(보내|설정))/.test(source);
       if (request) return { kind: 'request', reason: 'planning_request' };
       var kinds = [];
