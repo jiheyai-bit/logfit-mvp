@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b75</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b76</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1573,7 +1573,7 @@ button{font-family:inherit;cursor:pointer}
         var startAt = item.time ? new Date(item.date + 'T' + item.time + ':00+09:00') : null;
         return item.status === 'planned' && (startAt && !Number.isNaN(startAt.getTime()) ? startAt.getTime() > now.getTime() : date >= today);
       });
-      var status = completed.length ? 'done' : p && (p.status === 'adjusted' || p.status === 'rescheduled') ? 'adj' : upcoming ? 'wait' : p && p.status === 'planned' ? 'miss' : 'wait';
+      var status = completed.length ? 'done' : p && (p.status === 'adjusted' || p.status === 'rescheduled') ? 'adj' : upcoming ? 'wait' : p && (p.status === 'planned' || p.status === 'skipped') ? 'miss' : 'wait';
       var kinds = [];
       completed.forEach(function (x) { var k = activityKind(x.exercise_type || x.activity_name || x.item); if (!kinds.some(function (y) { return y[1] === k[1]; })) kinds.push(k); });
       var unplanned = !p && kinds.length > 0;
@@ -2087,7 +2087,7 @@ button{font-family:inherit;cursor:pointer}
           if (!Number.isNaN(created.getTime())) date = new Date(created.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
         }
         if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-        items.push({ date: date, time: s.planned_start_at ? String(s.planned_start_at).slice(11, 16) : null, time_label: s.time_label || null, activity: s.activity_name || '운동', status: s.status === 'completed' ? 'completed' : 'planned', raw_text: s.activity_name || '', duration_min: s.expected_duration_min || null });
+        items.push({ date: date, time: s.planned_start_at ? String(s.planned_start_at).slice(11, 16) : null, time_label: s.time_label || null, activity: s.activity_name || '운동', status: s.status === 'completed' ? 'completed' : s.status === 'skipped' ? 'skipped' : 'planned', raw_text: s.activity_name || '', duration_min: s.expected_duration_min || null });
       } catch (error) {}
     });
     return { records: records, schedules: schedules, plans: [{ items: items }], events: [] };
