@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b74</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b75</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1332,10 +1332,24 @@ button{font-family:inherit;cursor:pointer}
         var existing = [];
         try { existing = JSON.parse(localStorage.getItem(key) || '[]'); } catch (error) { existing = []; }
         if (!Array.isArray(existing)) return false;
+        // 활동명은 한/영이 섞인다(러닝 vs running) — 정규화해서 비교한다.
+        var normalizeActivity = function (name) {
+          var n = String(name || '').toLowerCase();
+          if (/러닝|달리기|조깅|running|jogging/.test(n)) return '러닝';
+          if (/근력|strength|헬스|웨이트|workout/.test(n)) return '근력운동';
+          if (/요가|yoga|스트레칭|stretch/.test(n)) return '요가';
+          if (/걷기|walking/.test(n)) return '걷기';
+          if (/수영|swimming/.test(n)) return '수영';
+          return n;
+        };
         var target = existing.find(function (item) {
-          return item && item.planned_start_at && String(item.planned_start_at).slice(0, 10) === change.plan_date &&
-            String(item.activity_name || '').indexOf(change.activity_name) >= 0 &&
-            item.status !== 'cancelled' && item.status !== 'completed';
+          if (!item || item.status === 'cancelled' || item.status === 'completed' || item.deleted) return false;
+          // 날짜는 planned_start_at 또는 plan_date 어느 쪽에 있어도 매칭한다.
+          var itemDate = (item.planned_start_at ? String(item.planned_start_at).slice(0, 10) : '') || item.plan_date || '';
+          if (itemDate !== change.plan_date) return false;
+          var a = normalizeActivity(item.activity_name);
+          var b = normalizeActivity(change.activity_name);
+          return a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0;
         });
         if (!target) return false;
         target.status = 'cancelled';
