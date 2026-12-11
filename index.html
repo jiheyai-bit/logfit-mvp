@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b70</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b71</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1831,6 +1831,15 @@ button{font-family:inherit;cursor:pointer}
     var result = preview.querySelector('[data-logfit="photo-ocr-result"]');
     var statusNode = preview.querySelector('[data-logfit="photo-ocr-status"]');
     if (!result) return;
+    // 운동 신호(종류·시간·거리·칼로리·심박·페이스)가 하나도 없으면 음식 등 일반 사진이다
+    // — 빈 "확인 필요" 폼 대신 어떻게 기록하면 되는지 안내한다.
+    var hasWorkoutSignal = Boolean(record.activity) || [record.duration_min, record.distance_km, record.calories, record.heart_rate_avg, record.pace_sec_per_km].some(function (v) { return v !== null && v !== undefined; });
+    if (!hasWorkoutSignal) {
+      if (statusNode) statusNode.textContent = 'OCR 완료 · 운동 기록 아님';
+      result.innerHTML = '<strong>🍽 사진에서 운동 기록을 찾지 못했어요</strong>'
+        + '<span>음식 같은 일반 사진은 사진 저장 대상이 아니에요. 식사는 입력창에 문장으로 적고 확인을 누르면 기록돼요 — 이미 입력했다면 "오늘 기록"에서 저장된 걸 확인할 수 있어요.</span>';
+      return;
+    }
     if (statusNode) statusNode.textContent = 'OCR 완료 · 확인 필요';
     var needsBodyPart = /근력|기능성|strength/i.test(String(record.activity || '')) && !record.body_part;
     var bodyPartHtml = needsBodyPart
