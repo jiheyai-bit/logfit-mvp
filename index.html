@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b73</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b74</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2591,7 +2591,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
               + '<button type="button" class="constraint-toggle" data-suggest-constraint-toggle>⏱ 오늘 가능한 시간이 달라요</button>'
               + '<span class="constraint-form" hidden><input type="number" min="10" max="180" step="5" placeholder="분" data-suggest-constraint-min inputmode="numeric"><button type="button" data-suggest-constraint-apply>이 시간으로 다시 제안</button></span></div>')
             // 실내 요가·스트레칭 제안이면 아바타 가이드 수련으로 바로 이어준다 (제안 → 실행 연결)
-            + (/요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || '')) ? '<div class="suggest-yoga"><button type="button" data-suggest-yoga>🧘 아바타와 아쉬탕가 20분 함께하기</button></div>' : '')
+            // — 단, 오늘 운동을 이미 완료했으면 권유 버튼을 숨긴다 (아바타 카드의 🧘 수련 버튼은 남아 있다)
+            + (!doneToday && /요가|스트레칭/.test(String(s.activity || '') + ' ' + String(s.headline || '')) ? '<div class="suggest-yoga"><button type="button" data-suggest-yoga>🧘 아바타와 아쉬탕가 20분 함께하기</button></div>' : '')
             + patternHtml(s);
           box.hidden = false;
           bindPattern(s);
