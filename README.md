@@ -1,4 +1,4 @@
-# LogFit 2.0 — 개인 Wellness Agent
+# LogFit 3.0 — 개인 Wellness Agent
 
 LogFit은 한국어 자연어로 운동·식사·휴식을 기록하고, **매일 아침 그날의 날씨·최근 기록·사용자 응답 패턴을 반영한 운동 제안을 푸시로 보내는** 개인 웰니스 에이전트 PWA입니다.
 
