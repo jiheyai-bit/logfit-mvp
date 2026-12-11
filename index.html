@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b72</div>
+      <div class="eyebrow">LOGFIT 2.0 · 개인 Wellness Agent · b73</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -699,19 +699,24 @@ button{font-family:inherit;cursor:pointer}
       var rawText = String(text || '').trim();
       var created = logFitDateValue(now);
       var parts = getKstParts(now);
-      var weekStart = addKstDays(getKstDate(created), -((parts.weekday + 6) % 7));
+      // "다음주"가 있으면 다음 주 월요일부터 계산한다.
+      var nextWeek = /다음\s*주/.test(rawText);
+      var weekStart = addKstDays(getKstDate(created), -((parts.weekday + 6) % 7) + (nextWeek ? 7 : 0));
       var activityPattern = '(근력운동|근력|요가|러닝|달리기|조깅|걷기|수영|자전거|사이클|헬스|필라테스|등산|줄넘기|animal\\s*flow(?:\\s*yoga)?|yoga|running|jogging|swimming|cycling|walking|pilates|strength|workout|exercise|hiking|jump\\s*rope)';
       var groupPattern = new RegExp('((?:월|화|수|목|금|토|일)(?:요일)?(?:\\s*,\\s*(?:월|화|수|목|금|토|일)(?:요일)?)* )' + activityPattern + '(?:\\s*\\d+\\s*회)?', 'gi');
       var plans = [];
       var match;
       while ((match = groupPattern.exec(rawText)) !== null) {
-        var days = match[1].match(/(월|화|수|목|금|토|일)/g) || [];
+        // "수요일"의 끝 글자 "일"이 일요일로 잡히지 않게, "요일" 접미사를 지운 뒤 요일 글자를 뽑는다.
+        var days = match[1].replace(/요일/g, '').match(/(월|화|수|목|금|토|일)/g) || [];
         var activity = match[2];
         if (activity === '근력') activity = '근력운동';
         if (/달리기|조깅/i.test(activity)) activity = '러닝';
         days.forEach(function (day) {
           var dayIndex = '월화수목금토일'.indexOf(day);
           var planDate = addKstDays(weekStart, dayIndex);
+          // 이미 지난 요일은 다음 주 같은 요일로 옮긴다 (금요일에 "월, 수 요가"라고 하면 다음 주를 뜻한다).
+          if (planDate < getKstDate(created)) planDate = addKstDays(planDate, 7);
           if (plans.some(function (plan) { return plan.plan_date === planDate && plan.activity_name === activity; })) return;
           plans.push({
             intent: 'planned', activity_type: 'exercise', activity_name: activity,
