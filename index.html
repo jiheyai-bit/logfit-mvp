@@ -1686,10 +1686,12 @@ button{font-family:inherit;cursor:pointer}
         button.textContent = active ? '닫기' : '열기';
       });
     };
+    // 「닫기」는 접기: 이미 펼쳐진 카드의 버튼이면 모두 접은 상태('')로 전환한다.
+    var toggle = function (name) { activate(panel.getAttribute('data-home-active') === name ? '' : name); };
     Array.prototype.forEach.call(toggles, function (button) {
-      button.addEventListener('click', function () { activate(button.getAttribute('data-home-card-toggle')); });
+      button.addEventListener('click', function () { toggle(button.getAttribute('data-home-card-toggle')); });
       button.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(button.getAttribute('data-home-card-toggle')); }
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(button.getAttribute('data-home-card-toggle')); }
       });
     });
     Array.prototype.forEach.call(cards, function (card) {
