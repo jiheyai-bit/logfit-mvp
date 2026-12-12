@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 3.0 · 개인 Wellness Agent · b81</div>
+      <div class="eyebrow">LOGFIT 3.0 · 개인 Wellness Agent · b82</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1694,9 +1694,7 @@ button{font-family:inherit;cursor:pointer}
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(button.getAttribute('data-home-card-toggle')); }
       });
     });
-    Array.prototype.forEach.call(cards, function (card) {
-      card.addEventListener('pointerenter', function (event) { if (event.pointerType !== 'touch') activate(card.getAttribute('data-home-card')); });
-    });
+    // 호버 자동 펼침은 제거 — 닫은 직후 레이아웃이 움직이며 다시 펼쳐져 '닫기가 안 먹는' 것처럼 보였다.
     activate(panel.getAttribute('data-home-active') || 'coach');
   }
   // 4-tab navigation: one panel visible at a time; the chosen tab survives reloads.
