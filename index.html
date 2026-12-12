@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 3.0 · 개인 Wellness Agent · b82</div>
+      <div class="eyebrow">LOGFIT 3.0 · 개인 Wellness Agent · b83</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -1385,7 +1385,8 @@ button{font-family:inherit;cursor:pointer}
     }
 
     function logFitDownloadCsv() {
-      var blob = new Blob([exportLogFitCsv(loadLogFitRecords())], { type: 'text/csv;charset=utf-8' });
+      // '﻿'(BOM): 윈도우 엑셀이 UTF-8 한글을 제대로 읽게 하는 표식
+      var blob = new Blob(['﻿' + exportLogFitCsv(loadLogFitRecords())], { type: 'text/csv;charset=utf-8' });
       var link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'logfit-records-verification.csv'; link.click(); URL.revokeObjectURL(link.href);
     }
 
@@ -1607,7 +1608,7 @@ button{font-family:inherit;cursor:pointer}
     var list = document.querySelector('[data-logfit="suggestion-list"]');
     if (!stats && !list) return;
     var b = document.querySelector('[data-export]');
-    if (b) b.onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportLogFitCsv(state.records || [])], { type: 'text/csv' })); a.download = 'logfit-records-verification.csv'; a.click(); };
+    if (b) b.onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + exportLogFitCsv(state.records || [])], { type: 'text/csv;charset=utf-8' })); a.download = 'logfit-records-verification.csv'; a.click(); };
     var CHOICE = { keep: ['done', '그대로 수락'], short: ['adj', '짧게 수락'], rest: ['wait', '오늘 쉬기'] };
     function paint(responses) {
       var cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
