@@ -308,7 +308,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 헤더 -->
   <header class="header">
     <div class="header-left">
-      <div class="eyebrow">LOGFIT 3.0 · 개인 Wellness Agent · b80</div>
+      <div class="eyebrow">LOGFIT 3.0 · 개인 Wellness Agent · b81</div>
       <div class="title-line">
         <h1>LogFit 코치</h1>
       </div>
@@ -2642,6 +2642,14 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
               try {
                 if (choice === 'rest') {
                   if (window.LogFitRecords) window.LogFitRecords.saveConfirmed([{ type: 'rest', raw_text: '오늘 쉬기 (제안 응답)', item: '휴식', record_date: s.date, completion: 'completed' }]);
+                  // 쉬기로 했으면 오늘 남은 계획은 '미수행'으로 — 주간 그리드에 계획 대비 실패가 그대로 보인다.
+                  try {
+                    var todays = JSON.parse(localStorage.getItem('logfit.schedules.v1') || '[]');
+                    (Array.isArray(todays) ? todays : []).forEach(function (sc) {
+                      var planDate = sc && (sc.plan_date || String(sc.planned_start_at || '').slice(0, 10));
+                      if (sc && sc.schedule_id && !sc.deleted && (sc.status || 'scheduled') === 'scheduled' && planDate === s.date && window.LogFitSchedules) window.LogFitSchedules.skipPlan(sc.schedule_id);
+                    });
+                  } catch (error) {}
                 } else if (window.LogFitSchedules) {
                   window.LogFitSchedules.savePlan({
                     activity_type: 'exercise',
